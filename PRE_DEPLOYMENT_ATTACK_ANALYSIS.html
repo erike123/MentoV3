@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Pre-Deployment Attack Analysis - CREATE3 Security</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            line-height: 1.6;
+            color: #333;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 15px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+            overflow: hidden;
+        }
+
+        header {
+            background: linear-gradient(135deg, #1a202c 0%, #2d3748 100%);
+            color: white;
+            padding: 40px;
+            text-align: center;
+        }
+
+        header h1 {
+            font-size: 2.5em;
+            margin-bottom: 10px;
+        }
+
+        .subtitle {
+            font-size: 1.2em;
+            color: #68d391;
+        }
+
+        .content {
+            padding: 40px;
+        }
+
+        .section {
+            margin-bottom: 40px;
+            padding: 30px;
+            background: #f7fafc;
+            border-radius: 10px;
+            border-left: 5px solid #667eea;
+        }
+
+        h2 {
+            color: #2d3748;
+            font-size: 2em;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 3px solid #667eea;
+        }
+
+        h3 {
+            color: #4a5568;
+            font-size: 1.5em;
+            margin: 25px 0 15px 0;
+        }
+
+        .safe-box {
+            background: linear-gradient(135deg, #f0fff4 0%, #c6f6d5 100%);
+            border-left: 5px solid #48bb78;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+
+        .danger-box {
+            background: linear-gradient(135deg, #fff5f5 0%, #fed7d7 100%);
+            border-left: 5px solid #fc8181;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+
+        .warning-box {
+            background: linear-gradient(135deg, #fffaf0 0%, #feebc8 100%);
+            border-left: 5px solid #ed8936;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+
+        .info-box {
+            background: linear-gradient(135deg, #ebf8ff 0%, #bee3f8 100%);
+            border-left: 5px solid #4299e1;
+            padding: 25px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+
+        code {
+            background: #2d3748;
+            color: #68d391;
+            padding: 2px 6px;
+            border-radius: 3px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        pre {
+            background: #2d3748;
+            color: #e2e8f0;
+            padding: 20px;
+            border-radius: 8px;
+            overflow-x: auto;
+            margin: 15px 0;
+            border-left: 4px solid #667eea;
+        }
+
+        pre code {
+            background: transparent;
+            padding: 0;
+            color: inherit;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: white;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        th {
+            background: #4a5568;
+            color: white;
+            padding: 15px;
+            text-align: left;
+            font-weight: 600;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid #e2e8f0;
+        }
+
+        tr:hover {
+            background: #f7fafc;
+        }
+
+        ul, ol {
+            margin-left: 20px;
+            margin-top: 10px;
+        }
+
+        li {
+            margin: 8px 0;
+        }
+
+        .step {
+            padding: 15px;
+            margin: 10px 0;
+            border-radius: 6px;
+            border-left: 4px solid #667eea;
+            background: white;
+        }
+
+        .step-number {
+            display: inline-block;
+            width: 30px;
+            height: 30px;
+            background: #667eea;
+            color: white;
+            border-radius: 50%;
+            text-align: center;
+            line-height: 30px;
+            font-weight: bold;
+            margin-right: 10px;
+        }
+
+        .attack-failed {
+            background: #f0fff4;
+            border-left: 4px solid #48bb78;
+            padding: 20px;
+            margin: 20px 0;
+            border-radius: 8px;
+        }
+
+        .attack-failed h4 {
+            color: #2f855a;
+            margin-bottom: 10px;
+        }
+
+        .conclusion {
+            background: linear-gradient(135deg, #48bb78 0%, #38a169 100%);
+            color: white;
+            padding: 30px;
+            border-radius: 10px;
+            margin-top: 40px;
+        }
+
+        .conclusion h3 {
+            color: white;
+            border-bottom: 2px solid white;
+            padding-bottom: 10px;
+            margin-bottom: 15px;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <script>mermaid.initialize({ startOnLoad: true, theme: 'default' });</script>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔐 Pre-Deployment Attack Analysis</h1>
+            <div class="subtitle">Can Attacker Deploy Malicious Contract at Precomputed Address?</div>
+            <p style="margin-top: 15px; font-size: 0.9em; opacity: 0.9;">
+                CREATE3 Security & Permissioned Deployment Protection
+            </p>
+        </header>
+
+        <div class="content">
+            <!-- Executive Summary -->
+            <div class="section">
+                <h2>🎯 Executive Summary</h2>
+
+                <div class="safe-box">
+                    <h3 style="color: #2f855a;">✅ Attack is NOT Possible</h3>
+                    <p style="font-size: 1.1em; margin-bottom: 15px;"><strong>Attackers CANNOT pre-deploy malicious contracts at precomputed pool addresses.</strong></p>
+
+                    <h4>Why Not:</h4>
+                    <ul>
+                        <li>✅ <code>deployFPMM()</code> is <strong>onlyOwner</strong> - unauthorized calls revert</li>
+                        <li>✅ Salt includes Factory address - prevents direct CreateX manipulation</li>
+                        <li>✅ CREATE3 "permissioned deploy protection" design pattern</li>
+                        <li>✅ Only Factory owner can deploy to computed addresses</li>
+                    </ul>
+                </div>
+
+                <div class="info-box">
+                    <h3>📋 What This Means</h3>
+                    <p>The Router validation gap does NOT enable a new attack vector where malicious actors deploy fake pools to steal funds. The CREATE3 deployment mechanism provides sufficient protection against unauthorized deployments.</p>
+                    <p style="margin-top: 10px;"><strong>However:</strong> The validation gap still causes UX issues and gas waste as analyzed previously.</p>
+                </div>
+            </div>
+
+            <!-- The Proposed Attack -->
+            <div class="section">
+                <h2>💭 The Proposed Attack Scenario</h2>
+
+                <h3>Attacker's Goal</h3>
+                <div class="danger-box">
+                    <p><strong>Hypothetical Attack:</strong></p>
+                    <ol>
+                        <li>Compute precomputed address for pool (tokenA, tokenB) that doesn't exist</li>
+                        <li>Deploy malicious contract at that precomputed address</li>
+                        <li>Wait for users to call <code>Router.addLiquidity(tokenA, tokenB, ...)</code></li>
+                        <li>Router sends tokens to malicious contract</li>
+                        <li>Malicious contract steals tokens instead of minting LP tokens</li>
+                    </ol>
+                </div>
+
+                <h3>Why This Would Be Devastating (If Possible)</h3>
+                <ul>
+                    <li>❌ Direct fund theft (not just gas waste)</li>
+                    <li>❌ No user error required</li>
+                    <li>❌ Attacker profits from every Router interaction</li>
+                    <li>❌ Would be TRUE CRITICAL severity</li>
+                </ul>
+
+                <div class="warning-box">
+                    <h4>⚠️ Good News:</h4>
+                    <p><strong>This attack is IMPOSSIBLE due to CREATE3's security design.</strong></p>
+                </div>
+            </div>
+
+            <!-- CREATE3 Security Analysis -->
+            <div class="section">
+                <h2>🔒 CREATE3 Security Mechanisms</h2>
+
+                <h3>How CREATE3 Works</h3>
+
+                <div class="info-box">
+                    <p><strong>CREATE3</strong> is a deployment pattern that provides deterministic addresses with security properties:</p>
+                    <ol>
+                        <li><strong>Deterministic:</strong> Address can be precomputed before deployment</li>
+                        <li><strong>Permissioned:</strong> Only the original deployer can use that address</li>
+                        <li><strong>Salted:</strong> Uses custom salt for uniqueness</li>
+                    </ol>
+                </div>
+
+                <h3>FPMMFactory Implementation</h3>
+
+                <pre><code>// FPMMFactory.sol:412-421
+function _computeProxyAddressAndSalt(
+    address token0,
+    address token1
+) internal view returns (address, bytes32) {
+    // Step 1: Create custom salt from token symbols
+    bytes11 customSalt = bytes11(
+        uint88(uint256(keccak256(abi.encodePacked(
+            IERC20(token0).symbol(),
+            IERC20(token1).symbol()
+        ))))
+    );
+
+    // Step 2: Combine with Factory address
+    bytes32 salt = bytes32(abi.encodePacked(
+        address(this),  // ← FACTORY ADDRESS INCLUDED
+        hex"00",
+        customSalt
+    ));
+
+    // Step 3: Create "guarded salt" with Factory address AGAIN
+    bytes32 guardedSalt = _efficientHash({
+        a: bytes32(uint256(uint160(address(this)))),  // ← FACTORY ADDRESS
+        b: salt
+    });
+
+    // Step 4: Compute CREATE3 address
+    address proxyAddress = ICreateX(CREATEX).computeCreate3Address(guardedSalt);
+    return (proxyAddress, salt);
+}</code></pre>
+
+                <div class="safe-box">
+                    <h4>🔐 Security Properties:</h4>
+                    <ul>
+                        <li><strong>Line 416:</strong> Salt includes <code>address(this)</code> (Factory address)</li>
+                        <li><strong>Line 417:</strong> Guarded salt hashes Factory address AGAIN</li>
+                        <li><strong>Line 419:</strong> Final address depends on these Factory-specific values</li>
+                    </ul>
+                    <p style="margin-top: 15px;"><strong>Result:</strong> Only the Factory can deploy to this specific address.</p>
+                </div>
+
+                <h3>Deployment Function Protection</h3>
+
+                <pre><code>// FPMMFactory.sol:226-236
+function deployFPMM(
+    address fpmmImplementation,
+    address customOracleAdapter,
+    address customProxyAdmin,
+    address customOwner,
+    address token0,
+    address token1,
+    address referenceRateFeedID,
+    bool invertRateFeed,
+    IFPMM.FPMMParams calldata customParams
+) external onlyOwner returns (address) {  // ← ONLY OWNER!
+    // ... validation ...
+    address fpmmProxy = _deployFPMMProxy(...);
+    return fpmmProxy;
+}
+
+// Alternative version (FPMMFactory.sol:272)
+function deployFPMM(
+    address fpmmImplementation,
+    address token0,
+    address token1,
+    address referenceRateFeedID,
+    bool invertRateFeed
+) external onlyOwner returns (address) {  // ← ONLY OWNER!
+    // ... deployment ...
+}</code></pre>
+
+                <div class="safe-box">
+                    <h4>✅ Access Control:</h4>
+                    <ul>
+                        <li><strong>Both</strong> deployment functions have <code>onlyOwner</code> modifier</li>
+                        <li>Only Factory owner can call these functions</li>
+                        <li>Unauthorized calls revert immediately</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Attack Attempts Analysis -->
+            <div class="section">
+                <h2>🛡️ Why Each Attack Attempt Fails</h2>
+
+                <h3>Attack Attempt #1: Call deployFPMM() Directly</h3>
+
+                <div class="step">
+                    <span class="step-number">1</span>
+                    <strong>Attacker attempts:</strong> Call Factory.deployFPMM() with malicious implementation
+                </div>
+
+                <pre><code>// Attacker's attempt
+FPMMFactory factory = FPMMFactory(FACTORY_ADDRESS);
+
+// Try to deploy malicious pool
+factory.deployFPMM(
+    maliciousImplementation,  // ← Attacker-controlled contract
+    tokenA,
+    tokenB,
+    oracleAddress,
+    false
+);
+
+// RESULT: ❌ REVERTS</code></pre>
+
+                <div class="attack-failed">
+                    <h4>❌ Attack Failed</h4>
+                    <p><strong>Reason:</strong> <code>onlyOwner</code> modifier reverts because <code>msg.sender != owner()</code></p>
+                    <pre><code>Error: Ownable: caller is not the owner</code></pre>
+                </div>
+
+                <h3>Attack Attempt #2: Call CreateX Directly</h3>
+
+                <div class="step">
+                    <span class="step-number">2</span>
+                    <strong>Attacker attempts:</strong> Bypass Factory and call CreateX directly with same salt
+                </div>
+
+                <pre><code>// Attacker computes the same salt
+bytes11 customSalt = bytes11(
+    uint88(uint256(keccak256(abi.encodePacked(
+        IERC20(tokenA).symbol(),
+        IERC20(tokenB).symbol()
+    ))))
+);
+
+// Problem: Salt includes FACTORY ADDRESS
+bytes32 salt = bytes32(abi.encodePacked(
+    address(FACTORY_ADDRESS),  // ← Needs Factory address, not attacker's
+    hex"00",
+    customSalt
+));
+
+bytes32 guardedSalt = keccak256(abi.encodePacked(
+    bytes32(uint256(uint160(FACTORY_ADDRESS))),  // ← Factory address
+    salt
+));
+
+// Attacker calls CreateX
+ICreateX(CREATEX).deployCreate3(guardedSalt, maliciousBytecode);
+
+// RESULT: ❌ DIFFERENT ADDRESS</code></pre>
+
+                <div class="attack-failed">
+                    <h4>❌ Attack Failed</h4>
+                    <p><strong>Reason:</strong> CREATE3 address computation includes the caller's address (msg.sender).</p>
+                    <ul>
+                        <li>When <strong>Factory</strong> calls: <code>CREATE3_address = f(guardedSalt, FACTORY_ADDRESS)</code></li>
+                        <li>When <strong>Attacker</strong> calls: <code>CREATE3_address = f(guardedSalt, ATTACKER_ADDRESS)</code></li>
+                        <li><strong>Different addresses!</strong> Attacker deploys to a different location</li>
+                    </ul>
+                </div>
+
+                <h3>Attack Attempt #3: Front-Run Legitimate Deployment</h3>
+
+                <div class="step">
+                    <span class="step-number">3</span>
+                    <strong>Attacker attempts:</strong> Front-run Factory owner's legitimate deployment with malicious version
+                </div>
+
+                <div class="mermaid">
+sequenceDiagram
+    participant Owner
+    participant Attacker
+    participant Factory
+    participant CreateX
+
+    Owner->>Factory: deployFPMM(tokenA, tokenB, legitImpl)
+    Note over Attacker: Sees tx in mempool
+    Attacker->>Factory: deployFPMM(tokenA, tokenB, maliciousImpl) with higher gas
+
+    Factory-->>Attacker: ❌ REVERT (not owner)
+
+    Note over Owner,Factory: Attacker's tx fails, Owner's proceeds
+
+    Factory->>CreateX: deployCreate3(salt, legitBytecode)
+    CreateX-->>Factory: ✅ Pool deployed at precomputed address
+    Factory-->>Owner: Success
+</div>
+
+                <div class="attack-failed">
+                    <h4>❌ Attack Failed</h4>
+                    <p><strong>Reason:</strong> Attacker cannot call <code>deployFPMM()</code> due to <code>onlyOwner</code> modifier. Front-running is irrelevant if you can't call the function.</p>
+                </div>
+
+                <h3>Attack Attempt #4: Deploy Standard CREATE2 Contract</h3>
+
+                <div class="step">
+                    <span class="step-number">4</span>
+                    <strong>Attacker attempts:</strong> Use standard CREATE2 to collision with CREATE3 address
+                </div>
+
+                <pre><code>// Attacker tries to find CREATE2 parameters that result in same address
+address targetAddress = factory.getOrPrecomputeProxyAddress(tokenA, tokenB);
+
+// Brute force CREATE2
+for (uint256 i = 0; i < type(uint256).max; i++) {
+    address computed = computeCreate2Address(maliciousBytecode, i, attacker);
+    if (computed == targetAddress) {
+        // Found collision!
+        deploy with CREATE2
+        break;
+    }
+}
+
+// RESULT: ❌ COMPUTATIONALLY IMPOSSIBLE</code></pre>
+
+                <div class="attack-failed">
+                    <h4>❌ Attack Failed</h4>
+                    <p><strong>Reason:</strong> Finding a CREATE2 collision with a specific CREATE3 address requires:</p>
+                    <ul>
+                        <li>Brute-forcing ~2^160 attempts</li>
+                        <li>Computationally infeasible (would take millions of years)</li>
+                        <li>CREATE3 specifically designed to prevent this</li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Comparison Table -->
+            <div class="section">
+                <h2>📊 Security Comparison</h2>
+
+                <table>
+                    <tr>
+                        <th>Deployment Method</th>
+                        <th>Can Attacker Deploy?</th>
+                        <th>Protection Mechanism</th>
+                        <th>Used By</th>
+                    </tr>
+                    <tr>
+                        <td><strong>CREATE</strong></td>
+                        <td style="color: #c53030;">⚠️ Difficult to predict</td>
+                        <td>Address = hash(deployer, nonce)</td>
+                        <td>Early contracts</td>
+                    </tr>
+                    <tr>
+                        <td><strong>CREATE2</strong></td>
+                        <td style="color: #c53030;">⚠️ Anyone with salt</td>
+                        <td>Address = hash(deployer, salt, bytecode)</td>
+                        <td>Uniswap V2</td>
+                    </tr>
+                    <tr>
+                        <td><strong>CREATE2 (permissioned)</strong></td>
+                        <td style="color: #d69e2e;">⚠️ Only if salt secret</td>
+                        <td>Factory-specific salt computation</td>
+                        <td>Uniswap V3</td>
+                    </tr>
+                    <tr>
+                        <td><strong>CREATE3 (Mento)</strong></td>
+                        <td style="color: #2f855a;">✅ NO - Impossible</td>
+                        <td>Factory address in salt + onlyOwner + guarded deployment</td>
+                        <td>MentoV3 FPMM</td>
+                    </tr>
+                </table>
+
+                <div class="safe-box" style="margin-top: 20px;">
+                    <h4>✅ Mento's CREATE3 Implementation is MOST Secure</h4>
+                    <p>The combination of:</p>
+                    <ul>
+                        <li>CREATE3 deterministic addressing</li>
+                        <li>Factory address embedded in salt (twice!)</li>
+                        <li><code>onlyOwner</code> access control</li>
+                        <li>Permissioned deploy protection</li>
+                    </ul>
+                    <p style="margin-top: 10px;"><strong>Makes unauthorized deployment mathematically and technically impossible.</strong></p>
+                </div>
+            </div>
+
+            <!-- Edge Cases -->
+            <div class="section">
+                <h2>🔍 Edge Cases & Special Scenarios</h2>
+
+                <h3>Scenario: What if Factory Owner is Compromised?</h3>
+
+                <div class="warning-box">
+                    <h4>⚠️ Governance Risk (Separate from Validation Gap)</h4>
+                    <p><strong>If Factory owner is malicious or compromised:</strong></p>
+                    <ul>
+                        <li>Owner could deploy malicious FPMM implementations</li>
+                        <li>Router would send funds to malicious pools</li>
+                        <li>This would enable fund theft</li>
+                    </ul>
+
+                    <p style="margin-top: 15px;"><strong>But this is a governance/trust issue, NOT a Router validation vulnerability:</strong></p>
+                    <ul>
+                        <li>Requires Factory owner compromise</li>
+                        <li>Affects entire protocol, not just Router</li>
+                        <li>Should be mitigated by governance controls (multisig, timelocks, etc.)</li>
+                        <li>Implementation whitelist provides some protection (lines 202-223)</li>
+                    </ul>
+                </div>
+
+                <h3>Scenario: Can Attacker Register Malicious Implementation?</h3>
+
+                <pre><code>// FPMMFactory.sol:202-209
+function registerFPMMImplementation(
+    address fpmmImplementation
+) public onlyOwner {  // ← ONLY OWNER
+    // ...
+    $.isRegisteredImplementation[fpmmImplementation] = true;
+    $.registeredImplementations.push(fpmmImplementation);
+    emit FPMMImplementationRegistered(fpmmImplementation);
+}</code></pre>
+
+                <div class="safe-box">
+                    <h4>✅ Protected</h4>
+                    <p><strong>NO</strong> - Implementation registration is also <code>onlyOwner</code>. Attacker cannot register malicious implementations.</p>
+                </div>
+
+                <h3>Scenario: Time-of-Check to Time-of-Use (TOCTOU) Attack?</h3>
+
+                <div class="info-box">
+                    <p><strong>Hypothetical:</strong> Could attacker deploy pool between Router's address computation and token transfer?</p>
+
+                    <pre><code>// Router execution:
+address pool = poolFor(tokenA, tokenB, factory);  // ← Time of Check
+// ... attacker deploys here? ...
+token.transfer(pool, amount);  // ← Time of Use</code></pre>
+
+                    <p style="margin-top: 15px;"><strong>Analysis:</strong></p>
+                    <ul>
+                        <li>Both operations happen in same transaction (atomic)</li>
+                        <li>Attacker cannot deploy mid-transaction</li>
+                        <li>Even if they could, <code>onlyOwner</code> still prevents it</li>
+                        <li><strong>Not exploitable</strong></li>
+                    </ul>
+                </div>
+            </div>
+
+            <!-- Conclusion -->
+            <div class="conclusion">
+                <h3>🎯 Final Assessment</h3>
+
+                <table style="background: rgba(255,255,255,0.1); margin: 20px 0;">
+                    <tr style="border-bottom: 2px solid white;">
+                        <th style="background: rgba(255,255,255,0.2);">Question</th>
+                        <th style="background: rgba(255,255,255,0.2);">Answer</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Can attacker pre-deploy malicious contract?</strong></td>
+                        <td><strong style="color: #c6f6d5;">❌ NO - Impossible</strong></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Can attacker call deployFPMM()?</strong></td>
+                        <td><strong style="color: #c6f6d5;">❌ NO - onlyOwner</strong></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Can attacker use CreateX directly?</strong></td>
+                        <td><strong style="color: #c6f6d5;">❌ NO - Different address</strong></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Can attacker front-run deployment?</strong></td>
+                        <td><strong style="color: #c6f6d5;">❌ NO - onlyOwner prevents</strong></td>
+                    </tr>
+                    <tr>
+                        <td><strong>CREATE2/CREATE3 collision feasible?</strong></td>
+                        <td><strong style="color: #c6f6d5;">❌ NO - Computationally impossible</strong></td>
+                    </tr>
+                </table>
+
+                <div style="background: rgba(255,255,255,0.1); padding: 20px; border-radius: 8px; margin-top: 20px;">
+                    <h4 style="color: white; margin-bottom: 15px;">✅ Router Validation Gap Severity Remains: MEDIUM</h4>
+                    <p><strong>The pre-deployment attack vector does NOT change the severity assessment:</strong></p>
+                    <ul>
+                        <li>✅ CREATE3 security prevents malicious pre-deployment</li>
+                        <li>✅ No new critical attack vector identified</li>
+                        <li>✅ Impact remains: Gas waste + Poor UX (not fund theft)</li>
+                        <li>✅ Severity: <strong>MEDIUM</strong> (confirmed)</li>
+                    </ul>
+
+                    <p style="margin-top: 20px;"><strong>The validation gap is still worth fixing for quality and UX reasons, but it does not enable fund theft via pre-deployed malicious contracts.</strong></p>
+                </div>
+            </div>
+
+            <!-- Recommendations -->
+            <div class="section">
+                <h2>💡 Recommendations</h2>
+
+                <h3>For Router Validation Issue</h3>
+                <div class="info-box">
+                    <p><strong>Recommendation remains unchanged:</strong></p>
+                    <ul>
+                        <li>Add <code>isPool()</code> validation to Router functions</li>
+                        <li>Improves UX with clear error messages</li>
+                        <li>Prevents gas waste on failed transactions</li>
+                        <li>Brings Router to industry standard</li>
+                        <li><strong>Severity: MEDIUM</strong> (UX/quality improvement)</li>
+                    </ul>
+                </div>
+
+                <h3>For CREATE3 Security (Already Implemented)</h3>
+                <div class="safe-box">
+                    <p><strong>Current implementation is secure:</strong></p>
+                    <ul>
+                        <li>✅ Permissioned deployment with <code>onlyOwner</code></li>
+                        <li>✅ Factory address embedded in salt (twice)</li>
+                        <li>✅ Implementation whitelist for additional safety</li>
+                        <li>✅ No changes needed</li>
+                    </ul>
+                </div>
+
+                <h3>Additional Governance Recommendations</h3>
+                <div class="warning-box">
+                    <p><strong>To mitigate Factory owner compromise risk:</strong></p>
+                    <ul>
+                        <li>Use multisig for Factory owner (multiple signers required)</li>
+                        <li>Implement timelock for deployment functions (delay before execution)</li>
+                        <li>Strict implementation review process before registration</li>
+                        <li>On-chain verification of implementation bytecode</li>
+                        <li>Emergency pause mechanism if malicious deployment detected</li>
+                    </ul>
+                </div>
+            </div>
+        </div>
+    </div>
+</body>
+</html>

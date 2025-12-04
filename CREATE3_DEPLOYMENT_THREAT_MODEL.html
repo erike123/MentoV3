@@ -1,0 +1,1442 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CREATE3 Pool Deployment - Threat Model Analysis</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, #0f3460 0%, #16213e 100%);
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.3);
+        }
+
+        h1 {
+            color: #00d4ff;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0, 0, 0, 0.5);
+        }
+
+        .subtitle {
+            color: #a0a0a0;
+            font-size: 1.2em;
+        }
+
+        .risk-badge {
+            display: inline-block;
+            padding: 8px 20px;
+            border-radius: 20px;
+            font-weight: bold;
+            margin: 15px 5px;
+            font-size: 0.9em;
+        }
+
+        .risk-critical { background: #d32f2f; color: white; }
+        .risk-high { background: #f57c00; color: white; }
+        .risk-medium { background: #fbc02d; color: #333; }
+        .risk-low { background: #388e3c; color: white; }
+        .risk-secure { background: #1976d2; color: white; }
+
+        .section {
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .section h2 {
+            color: #00d4ff;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid rgba(0, 212, 255, 0.3);
+            font-size: 1.8em;
+        }
+
+        .section h3 {
+            color: #4db8ff;
+            margin: 25px 0 15px 0;
+            font-size: 1.4em;
+        }
+
+        .section h4 {
+            color: #80d4ff;
+            margin: 20px 0 10px 0;
+            font-size: 1.2em;
+        }
+
+        .mermaid {
+            background: rgba(255, 255, 255, 0.95);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 3px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .code-block {
+            background: #1a1a1a;
+            border-left: 4px solid #00d4ff;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .code-block code {
+            color: #a8e6cf;
+        }
+
+        .highlight {
+            background: rgba(255, 193, 7, 0.2);
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #ffc107;
+        }
+
+        .warning {
+            background: rgba(255, 87, 34, 0.1);
+            border-left: 4px solid #ff5722;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+
+        .success {
+            background: rgba(76, 175, 80, 0.1);
+            border-left: 4px solid #4caf50;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+
+        .info {
+            background: rgba(33, 150, 243, 0.1);
+            border-left: 4px solid #2196f3;
+            padding: 15px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+
+        .attack-vector {
+            background: rgba(244, 67, 54, 0.1);
+            border: 2px solid #f44336;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .attack-vector h4 {
+            color: #ff6b6b;
+            margin-bottom: 15px;
+        }
+
+        .mitigation {
+            background: rgba(76, 175, 80, 0.1);
+            border: 2px solid #4caf50;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .mitigation h4 {
+            color: #66bb6a;
+            margin-bottom: 15px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        th {
+            background: rgba(0, 212, 255, 0.2);
+            color: #00d4ff;
+            padding: 15px;
+            text-align: left;
+            font-weight: bold;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        tr:last-child td {
+            border-bottom: none;
+        }
+
+        tr:hover {
+            background: rgba(255, 255, 255, 0.05);
+        }
+
+        .nav {
+            position: sticky;
+            top: 0;
+            background: rgba(26, 26, 46, 0.95);
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            z-index: 100;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+        }
+
+        .nav a {
+            color: #00d4ff;
+            text-decoration: none;
+            margin: 0 15px;
+            padding: 8px 15px;
+            border-radius: 5px;
+            transition: all 0.3s;
+            display: inline-block;
+        }
+
+        .nav a:hover {
+            background: rgba(0, 212, 255, 0.2);
+            transform: translateY(-2px);
+        }
+
+        ul {
+            margin: 15px 0;
+            padding-left: 25px;
+        }
+
+        li {
+            margin: 8px 0;
+        }
+
+        .emoji {
+            font-size: 1.2em;
+            margin-right: 5px;
+        }
+
+        @media (max-width: 768px) {
+            h1 {
+                font-size: 1.8em;
+            }
+
+            .container {
+                padding: 10px;
+            }
+
+            .section {
+                padding: 20px;
+            }
+
+            .nav a {
+                display: block;
+                margin: 5px 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔐 CREATE3 Pool Deployment</h1>
+            <div class="subtitle">Threat Model & Security Analysis</div>
+            <div class="subtitle" style="font-size: 0.9em; margin-top: 10px;">MentoV3 FPMM Factory - November 30, 2025</div>
+            <div style="margin-top: 20px;">
+                <span class="risk-badge risk-secure">CREATE3: SECURE</span>
+                <span class="risk-badge risk-secure">Initialization: SECURE</span>
+                <span class="risk-badge risk-high">Router Validation: VULNERABLE</span>
+                <span class="risk-badge risk-medium">Overall Risk: MEDIUM</span>
+            </div>
+        </header>
+
+        <div class="nav">
+            <a href="#overview">📋 Overview</a>
+            <a href="#lifecycle">🔄 Pool Lifecycle</a>
+            <a href="#create3">🔧 CREATE3 Flow</a>
+            <a href="#attacks">🚨 Attack Vectors</a>
+            <a href="#router">⚠️ Router Gaps</a>
+            <a href="#recommendations">🛡️ Mitigations</a>
+        </div>
+
+        <div id="overview" class="section">
+            <h2>📋 Executive Summary</h2>
+
+            <h3>🎯 Security Status</h3>
+            <div class="success">
+                <h4>✅ SECURE Components:</h4>
+                <ul>
+                    <li><strong>CREATE3 Front-Running Protection:</strong> Guarded salt with factory address prevents unauthorized deployment</li>
+                    <li><strong>Atomic Initialization:</strong> Initialize called in same transaction as deployment, no front-run window</li>
+                    <li><strong>Address Verification:</strong> Factory asserts deployed address matches expected</li>
+                </ul>
+            </div>
+
+            <div class="warning">
+                <h4>⚠️ VULNERABLE Components:</h4>
+                <ul>
+                    <li><strong>Router Pool Validation:</strong> 6 out of 10 Router functions don't validate pool existence</li>
+                    <li><strong>Precomputed Address Trust:</strong> Functions accept addresses without checking if pool exists on-chain</li>
+                    <li><strong>Missing Factory Check:</strong> FPMM.initialize has no msg.sender validation (mitigated by deployment flow)</li>
+                </ul>
+            </div>
+
+            <h3>📊 Risk Assessment</h3>
+            <table>
+                <tr>
+                    <th>Component</th>
+                    <th>Vulnerability</th>
+                    <th>Likelihood</th>
+                    <th>Impact</th>
+                    <th>Risk</th>
+                </tr>
+                <tr>
+                    <td>CREATE3 Deployment</td>
+                    <td>Front-running</td>
+                    <td><span class="risk-low">NONE</span></td>
+                    <td>N/A</td>
+                    <td><span class="risk-secure">SECURE</span></td>
+                </tr>
+                <tr>
+                    <td>Initialization</td>
+                    <td>Unauthorized init</td>
+                    <td><span class="risk-low">NONE</span></td>
+                    <td>N/A</td>
+                    <td><span class="risk-secure">SECURE</span></td>
+                </tr>
+                <tr>
+                    <td>Router.addLiquidity</td>
+                    <td>Non-existent pool</td>
+                    <td><span class="risk-low">LOW</span></td>
+                    <td><span class="risk-critical">CRITICAL</span></td>
+                    <td><span class="risk-high">HIGH</span></td>
+                </tr>
+                <tr>
+                    <td>Router.removeLiquidity</td>
+                    <td>Non-existent pool</td>
+                    <td><span class="risk-low">LOW</span></td>
+                    <td><span class="risk-critical">CRITICAL</span></td>
+                    <td><span class="risk-high">HIGH</span></td>
+                </tr>
+                <tr>
+                    <td>Router.swap*</td>
+                    <td>Non-existent pool</td>
+                    <td><span class="risk-low">LOW</span></td>
+                    <td><span class="risk-critical">CRITICAL</span></td>
+                    <td><span class="risk-high">HIGH</span></td>
+                </tr>
+                <tr>
+                    <td>Router.zapIn</td>
+                    <td>Non-existent pool</td>
+                    <td><span class="risk-low">LOW</span></td>
+                    <td><span class="risk-critical">CRITICAL</span></td>
+                    <td><span class="risk-high">HIGH</span></td>
+                </tr>
+            </table>
+
+            <h3>💰 Potential Impact</h3>
+            <div class="warning">
+                <ul>
+                    <li><strong>Funds at Risk:</strong> All tokens sent via Router to non-existent pools</li>
+                    <li><strong>Recoverability:</strong> NONE (tokens locked at non-contract address)</li>
+                    <li><strong>Attack Cost:</strong> ZERO (user error or governance attack)</li>
+                    <li><strong>Detection Difficulty:</strong> HIGH (silent failure, transaction succeeds)</li>
+                </ul>
+            </div>
+        </div>
+
+        <div id="lifecycle" class="section">
+            <h2>🔄 Complete Pool Deployment Lifecycle</h2>
+
+            <h3>Phase 1: Deployment Request</h3>
+            <div class="mermaid">
+sequenceDiagram
+    participant Gov as Governance/Admin
+    participant Factory as FPMMFactory
+    participant CreateX as CreateX Library
+    participant Chain as Blockchain
+
+    Gov->>Factory: createFPMM(tokenA, tokenB, params)
+    activate Factory
+
+    Note over Factory: Sort tokens (tokenA < tokenB)
+    Factory->>Factory: sortTokens(tokenA, tokenB)
+    Factory-->>Factory: (token0, token1)
+
+    Note over Factory: Compute custom salt from symbols
+    Factory->>Factory: keccak256(token0.symbol() + token1.symbol())
+    Factory-->>Factory: customSalt (11 bytes)
+
+    Note over Factory: Create guarded salt with factory address
+    Factory->>Factory: salt = factory || 0x00 || customSalt
+    Factory->>Factory: guardedSalt = hash(factory, salt)
+
+    Note over Factory: Predict final address
+    Factory->>CreateX: computeCreate3Address(guardedSalt)
+    CreateX-->>Factory: expectedAddress
+
+    Factory->>Factory: Encode init data
+    Factory->>Factory: Create proxy bytecode
+
+    deactivate Factory
+            </div>
+
+            <h3>Phase 2: CREATE3 Deployment</h3>
+            <div class="mermaid">
+sequenceDiagram
+    participant Factory as FPMMFactory
+    participant CreateX as CreateX Library
+    participant Proxy as CREATE3 Proxy
+    participant FPMMProxy as FPMMProxy
+    participant FPMM as FPMM Implementation
+
+    Factory->>CreateX: deployCreate3(guardedSalt, proxyBytecode)
+    activate CreateX
+
+    Note over CreateX: Step 1: Deploy temporary proxy via CREATE2
+    CreateX->>Proxy: CREATE2(guardedSalt)
+    activate Proxy
+
+    Note over Proxy: Step 2: Proxy deploys actual contract via CREATE
+    Proxy->>FPMMProxy: CREATE(proxyBytecode)
+    activate FPMMProxy
+
+    Note over FPMMProxy: TransparentUpgradeableProxy constructor
+    FPMMProxy->>FPMMProxy: Store implementation address
+    FPMMProxy->>FPMMProxy: Store admin address
+
+    Note over FPMMProxy: ATOMIC: Call initialize in constructor
+    FPMMProxy->>FPMM: delegatecall(initData)
+    activate FPMM
+
+    FPMM->>FPMM: initialize(token0, token1, oracle, ...)
+    Note over FPMM: ⚠️ No msg.sender check here!<br/>But caller is proxy constructor<br/>No front-run possible
+    FPMM->>FPMM: Set storage variables
+    FPMM->>FPMM: transferOwnership(initialOwner)
+
+    FPMM-->>FPMMProxy: initialization complete
+    deactivate FPMM
+
+    FPMMProxy-->>Proxy: proxy deployed at address A
+    deactivate FPMMProxy
+
+    Proxy-->>CreateX: deployment complete
+    deactivate Proxy
+
+    CreateX-->>Factory: newProxyAddress
+    deactivate CreateX
+
+    Note over Factory: Verify address matches expected
+    Factory->>Factory: assert(newProxyAddress == expectedAddress)
+
+    Note over Factory: Update registry
+    Factory->>Factory: deployedFPMMs[token0][token1] = address
+    Factory->>Factory: deployedFPMMs[token1][token0] = address
+    Factory->>Factory: isPool[address] = true
+            </div>
+
+            <h3>Phase 3: Pool Usage via Router</h3>
+            <div class="mermaid">
+sequenceDiagram
+    participant User
+    participant Router
+    participant Factory as FPMMFactory
+    participant Pool as FPMM Pool
+
+    User->>Router: addLiquidity(tokenA, tokenB, 1000, 1000)
+    activate Router
+
+    Router->>Router: poolFor(tokenA, tokenB, factory)
+    Router->>Factory: getOrPrecomputeProxyAddress(tokenA, tokenB)
+    activate Factory
+
+    Factory->>Factory: pool = deployedFPMMs[tokenA][tokenB]
+
+    alt Pool exists
+        Factory-->>Router: actualPoolAddress ✅
+        Router->>Pool: transfer tokens
+        Router->>Pool: mint(user)
+        Pool-->>User: LP tokens
+    else Pool doesn't exist
+        Note over Factory: Returns precomputed address!
+        Factory-->>Router: precomputedAddress (NO POOL HERE!)
+        Router->>Router: ⚠️ NO VALIDATION!
+        Router->>Router: transfer(tokenA, precomputedAddress, 1000)
+        Router->>Router: transfer(tokenB, precomputedAddress, 1000)
+        Note over Router: Tokens sent to address with no contract
+        Router->>Router: IFPMM(precomputedAddress).mint(user)
+        Note over Router: Call to non-contract returns empty bytes<br/>Transaction succeeds!
+        Router-->>User: 🔴 FUNDS LOCKED!
+    end
+
+    deactivate Factory
+    deactivate Router
+            </div>
+        </div>
+
+        <div id="create3" class="section">
+            <h2>🔧 CREATE3 Security Deep Dive</h2>
+
+            <h3>Salt Generation Formula</h3>
+            <div class="code-block">
+<code>// FPMMFactory.sol:412-421
+function _computeProxyAddressAndSalt(address token0, address token1)
+    internal view returns (address, bytes32)
+{
+    // Step 1: Custom salt from token symbols (11 bytes)
+    bytes11 customSalt = bytes11(uint88(uint256(
+        keccak256(abi.encodePacked(
+            IERC20(token0).symbol(),
+            IERC20(token1).symbol()
+        ))
+    )));
+
+    // Step 2: Combine with factory address (32 bytes)
+    // Format: [factory address: 20 bytes][0x00: 1 byte][customSalt: 11 bytes]
+    bytes32 salt = bytes32(abi.encodePacked(address(this), hex"00", customSalt));
+
+    // Step 3: Create guarded salt for permissioned deployment
+    bytes32 guardedSalt = _efficientHash({
+        a: bytes32(uint256(uint160(address(this)))),  // Factory address
+        b: salt
+    });
+
+    // Step 4: Compute CREATE3 address
+    address proxyAddress = ICreateX(CREATEX).computeCreate3Address(guardedSalt);
+    return (proxyAddress, salt);
+}</code>
+            </div>
+
+            <h3>CREATE3 Address Computation</h3>
+            <div class="info">
+                <h4>How CREATE3 Works:</h4>
+                <ol>
+                    <li><strong>Temporary Proxy:</strong> Deploy a minimal proxy using CREATE2 with guarded salt</li>
+                    <li><strong>Deterministic Address:</strong> Proxy address = keccak256(0xff, deployer, guardedSalt, proxyInitCodeHash)</li>
+                    <li><strong>Final Contract:</strong> Proxy deploys actual contract using CREATE (nonce always 1)</li>
+                    <li><strong>Final Address:</strong> Contract address = keccak256(RLP(proxyAddress, 1))</li>
+                </ol>
+
+                <p style="margin-top: 15px;"><strong>Key Security Property:</strong> Final address depends on:</p>
+                <ul>
+                    <li>Deployer (must be factory when calling CreateX)</li>
+                    <li>Guarded salt (includes factory address)</li>
+                    <li>Proxy init code hash (constant)</li>
+                    <li>Nonce (always 1 for CREATE3)</li>
+                </ul>
+            </div>
+
+            <h3>Front-Running Protection Analysis</h3>
+            <div class="mermaid">
+graph TB
+    A[Attacker Observes<br/>Factory Will Deploy<br/>USDC/EUR Pool] --> B{Can Attacker Compute<br/>Same Address?}
+
+    B -->|Try Same Salt| C[❌ BLOCKED<br/>Salt includes factory address<br/>Attacker != Factory]
+
+    B -->|Try Different Salt| D[❌ BLOCKED<br/>Different salt = different address<br/>Not the pool Router expects]
+
+    B -->|Call CreateX Directly| E{Can Use Same<br/>Guarded Salt?}
+
+    E -->|Yes| F[CreateX checks deployer<br/>Deployer = msg.sender]
+    F --> G[❌ BLOCKED<br/>msg.sender = attacker != factory<br/>Final address will be different]
+
+    E -->|No| H[❌ BLOCKED<br/>Different guarded salt<br/>= different address]
+
+    B -->|Deploy Before Factory| I{Can Deploy to<br/>Expected Address?}
+
+    I -->|Via CREATE| J[❌ BLOCKED<br/>CREATE uses nonce<br/>Attacker can't control]
+
+    I -->|Via CREATE2| K[❌ BLOCKED<br/>Needs factory's guarded salt<br/>+ deployer = factory]
+
+    I -->|Via CREATE3| L[❌ BLOCKED<br/>Needs factory to call CreateX<br/>Attacker != factory]
+
+    style C fill:#f44336
+    style D fill:#f44336
+    style G fill:#f44336
+    style H fill:#f44336
+    style J fill:#f44336
+    style K fill:#f44336
+    style L fill:#f44336
+            </div>
+
+            <div class="success">
+                <h4>✅ Conclusion: Front-Running is IMPOSSIBLE</h4>
+                <p>The guarded salt includes the factory address and is hashed with the factory address again. Only the factory can produce the exact salt needed to deploy to the expected address. An attacker deploying with a different salt will get a different address, which won't match what Router expects.</p>
+            </div>
+        </div>
+
+        <div id="attacks" class="section">
+            <h2>🚨 Attack Vectors</h2>
+
+            <div class="attack-vector">
+                <h4>🔴 Attack Vector 1: User Funds to Non-Existent Pool</h4>
+
+                <h3 style="color: #ff6b6b; margin-top: 20px;">Scenario:</h3>
+                <div class="mermaid">
+sequenceDiagram
+    participant User
+    participant Router
+    participant Factory
+    participant NonExistent as 0xABCD... (no contract)
+
+    Note over User,NonExistent: Pool for USDC/EUR NOT deployed yet
+
+    User->>Router: addLiquidity(USDC, EUR, 1000, 1000)
+    activate Router
+
+    Router->>Factory: getOrPrecomputeProxyAddress(USDC, EUR)
+    activate Factory
+
+    Factory->>Factory: pool = deployedFPMMs[USDC][EUR]
+    Note over Factory: Returns address(0) - pool doesn't exist
+
+    Factory->>Factory: Compute precomputed address
+    Factory-->>Router: 0xABCD... (precomputed, no pool exists!)
+    deactivate Factory
+
+    Note over Router: ⚠️ NO VALIDATION IF POOL EXISTS!
+
+    Router->>NonExistent: safeTransferFrom(user, 0xABCD, 1000 USDC)
+    Note over NonExistent: ✅ Transfer succeeds<br/>(0xABCD is valid address)
+
+    Router->>NonExistent: safeTransferFrom(user, 0xABCD, 1000 EUR)
+    Note over NonExistent: ✅ Transfer succeeds<br/>(0xABCD is valid address)
+
+    Router->>NonExistent: IFPMM(0xABCD).mint(user)
+    Note over NonExistent: Call to non-contract address<br/>Returns empty bytes (0x)<br/>✅ No revert!
+
+    Router-->>User: Transaction succeeds ✅
+
+    Note over User,NonExistent: 🔴 RESULT: User lost 1000 USDC + 1000 EUR<br/>Funds locked at 0xABCD forever<br/>No contract to retrieve them
+
+    deactivate Router
+                </div>
+
+                <table style="margin-top: 20px;">
+                    <tr>
+                        <th>Property</th>
+                        <th>Value</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Severity</strong></td>
+                        <td><span class="risk-high">HIGH</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Likelihood</strong></td>
+                        <td><span class="risk-low">LOW</span> (requires user error or UI bug)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prerequisite</strong></td>
+                        <td>Pool for token pair not deployed yet</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Funds at Risk</strong></td>
+                        <td>All tokens in that transaction</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Recoverability</strong></td>
+                        <td>NONE - tokens at non-contract address</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Detection</strong></td>
+                        <td>DIFFICULT - transaction succeeds, no error</td>
+                    </tr>
+                </table>
+
+                <div style="margin-top: 20px; padding: 15px; background: rgba(255,255,255,0.05); border-radius: 8px;">
+                    <strong>Vulnerable Functions:</strong>
+                    <ul>
+                        <li>Router.sol:183-198 - <code>addLiquidity</code></li>
+                        <li>Router.sol:203-219 - <code>removeLiquidity</code></li>
+                        <li>Router.sol:240-256 - <code>swapExactTokensForTokens</code></li>
+                        <li>Router.sol:259-283 - <code>zapIn</code></li>
+                        <li>Router.sol:223-238 - <code>_swap</code></li>
+                    </ul>
+                </div>
+            </div>
+
+            <div class="attack-vector" style="margin-top: 30px;">
+                <h4>🟡 Attack Vector 2: Registry Corruption via Governance</h4>
+
+                <h3 style="color: #ff6b6b; margin-top: 20px;">Scenario:</h3>
+                <div class="mermaid">
+sequenceDiagram
+    participant Attacker as Malicious Governance
+    participant Factory
+    participant Router
+    participant Pool as Legitimate Pool<br/>0x1234
+    participant Fake as Precomputed Address<br/>0xABCD
+
+    Note over Attacker,Fake: Governance attack or factory compromise
+
+    Attacker->>Factory: Corrupt storage
+    activate Factory
+    Factory->>Factory: deployedFPMMs[USDC][EUR] = address(0)
+    Factory->>Factory: isPool[0x1234] = false
+    Note over Factory: Legitimate pool removed from registry
+    deactivate Factory
+
+    Note over Router,Fake: User tries to use pool
+
+    Router->>Factory: getOrPrecomputeProxyAddress(USDC, EUR)
+    activate Factory
+    Factory->>Factory: pool = deployedFPMMs[USDC][EUR]
+    Note over Factory: Returns address(0) now!
+    Factory->>Factory: Recompute address
+    Factory-->>Router: 0xABCD (different from 0x1234!)
+    deactivate Factory
+
+    Note over Router: User funds sent to 0xABCD<br/>Legitimate pool at 0x1234 still exists<br/>but Router doesn't know about it
+
+    Router->>Fake: Transfer user tokens
+    Note over Fake: 🔴 FUNDS LOCKED
+                </div>
+
+                <table style="margin-top: 20px;">
+                    <tr>
+                        <th>Property</th>
+                        <th>Value</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Severity</strong></td>
+                        <td><span class="risk-critical">CRITICAL</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Likelihood</strong></td>
+                        <td><span class="risk-low">VERY LOW</span> (requires governance attack)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prerequisite</strong></td>
+                        <td>Malicious governance or factory storage corruption</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Funds at Risk</strong></td>
+                        <td>All Router transactions system-wide</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Impact Scope</strong></td>
+                        <td>Persistent until registry restored</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="attack-vector" style="margin-top: 30px;">
+                <h4>🟡 Attack Vector 3: Salt Formula Change After Upgrade</h4>
+
+                <div class="code-block">
+<code>// BEFORE UPGRADE - Factory V1
+customSalt = keccak256(token0.symbol() + token1.symbol())[0:11]
+// Pool deployed at address 0x1234
+
+// AFTER UPGRADE - Factory V2 (hypothetical bug)
+customSalt = keccak256(token0.address + token1.address)[0:11]  // Changed!
+// getOrPrecomputeProxyAddress now returns 0xABCD (different!)
+
+// Result:
+// - Old pool still exists at 0x1234
+// - Router computes new address 0xABCD
+// - User funds sent to 0xABCD (no pool exists)
+// - Funds locked
+</code>
+                </div>
+
+                <table style="margin-top: 20px;">
+                    <tr>
+                        <th>Property</th>
+                        <th>Value</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Severity</strong></td>
+                        <td><span class="risk-high">HIGH</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Likelihood</strong></td>
+                        <td><span class="risk-low">LOW</span> (requires upgrade bug)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prerequisite</strong></td>
+                        <td>Factory upgrade with changed salt formula</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prevention</strong></td>
+                        <td>Make salt computation immutable or validate registry</td>
+                    </tr>
+                </table>
+            </div>
+
+            <div class="attack-vector" style="margin-top: 30px;">
+                <h4>🟢 Attack Vector 4: Initialize Front-Run (BLOCKED)</h4>
+
+                <div class="mermaid">
+sequenceDiagram
+    participant Attacker
+    participant Factory
+    participant Proxy as FPMMProxy
+
+    Note over Attacker,Proxy: Attacker tries to front-run initialization
+
+    Factory->>Proxy: CREATE3 deploy + constructor
+    activate Factory
+    activate Proxy
+
+    Attacker->>Proxy: initialize(malicious params)
+    Note over Proxy: ❌ REJECTED<br/>Proxy is being constructed<br/>Constructor not finished yet
+
+    Note over Proxy: Proxy constructor continues
+    Proxy->>Proxy: delegatecall(initData from factory)
+    Proxy->>Proxy: ✅ Initialize succeeds with factory params
+
+    deactivate Proxy
+    deactivate Factory
+
+    Attacker->>Proxy: initialize(malicious params)
+    Note over Proxy: ❌ REJECTED<br/>`initializer` modifier<br/>Already initialized
+                </div>
+
+                <div class="success">
+                    <h4>✅ Why This Attack Fails:</h4>
+                    <ol>
+                        <li><strong>Atomic Deployment:</strong> Initialize called in same transaction as CREATE3 deployment</li>
+                        <li><strong>Constructor Execution:</strong> TransparentUpgradeableProxy constructor calls initialize immediately</li>
+                        <li><strong>Initializer Modifier:</strong> OpenZeppelin's <code>initializer</code> prevents re-initialization</li>
+                        <li><strong>No Front-Run Window:</strong> Attacker cannot get transaction in between deployment and init</li>
+                    </ol>
+                </div>
+            </div>
+        </div>
+
+        <div id="router" class="section">
+            <h2>⚠️ Router Validation Gap Analysis</h2>
+
+            <h3>Function-by-Function Security Audit</h3>
+
+            <table>
+                <tr>
+                    <th>Function</th>
+                    <th>Line</th>
+                    <th>Address Source</th>
+                    <th>Validation</th>
+                    <th>Risk</th>
+                    <th>Impact</th>
+                </tr>
+                <tr>
+                    <td><code>addLiquidity</code></td>
+                    <td>Router.sol:194</td>
+                    <td><code>poolFor()</code></td>
+                    <td><span class="risk-critical">❌ None</span></td>
+                    <td><span class="risk-high">HIGH</span></td>
+                    <td>User tokens locked</td>
+                </tr>
+                <tr>
+                    <td><code>removeLiquidity</code></td>
+                    <td>Router.sol:212</td>
+                    <td><code>poolFor()</code></td>
+                    <td><span class="risk-critical">❌ None</span></td>
+                    <td><span class="risk-high">HIGH</span></td>
+                    <td>LP tokens locked</td>
+                </tr>
+                <tr>
+                    <td><code>_swap</code></td>
+                    <td>Router.sol:225</td>
+                    <td><code>poolFor()</code></td>
+                    <td><span class="risk-critical">❌ None</span></td>
+                    <td><span class="risk-high">HIGH</span></td>
+                    <td>Swap tokens locked</td>
+                </tr>
+                <tr>
+                    <td><code>swapExactTokensForTokens</code></td>
+                    <td>Router.sol:247-252</td>
+                    <td><code>poolFor()</code></td>
+                    <td><span class="risk-medium">⚠️ Partial</span></td>
+                    <td><span class="risk-medium">MEDIUM</span></td>
+                    <td>Race condition possible</td>
+                </tr>
+                <tr>
+                    <td><code>zapIn</code></td>
+                    <td>Router.sol:276</td>
+                    <td><code>poolFor()</code></td>
+                    <td><span class="risk-critical">❌ None</span></td>
+                    <td><span class="risk-high">HIGH</span></td>
+                    <td>Zap tokens locked</td>
+                </tr>
+                <tr>
+                    <td><code>_zapSwap</code></td>
+                    <td>Router.sol:297-302</td>
+                    <td><code>poolFor()</code></td>
+                    <td><span class="risk-medium">⚠️ Reserve check</span></td>
+                    <td><span class="risk-medium">MEDIUM</span></td>
+                    <td>Weak validation</td>
+                </tr>
+                <tr>
+                    <td><code>getReserves</code></td>
+                    <td>Router.sol:81</td>
+                    <td><code>poolFor()</code></td>
+                    <td><span class="risk-critical">❌ None</span></td>
+                    <td><span class="risk-medium">MEDIUM</span></td>
+                    <td>Returns (0,0,0)</td>
+                </tr>
+                <tr>
+                    <td><code>getAmountsOut</code></td>
+                    <td>Router.sol:94</td>
+                    <td><code>poolFor()</code></td>
+                    <td><span class="risk-secure">✅ isPool check</span></td>
+                    <td><span class="risk-secure">SAFE</span></td>
+                    <td>Only safe function!</td>
+                </tr>
+                <tr>
+                    <td><code>quoteAddLiquidity</code></td>
+                    <td>Router.sol:107</td>
+                    <td><code>getPool()</code></td>
+                    <td><span class="risk-secure">✅ != 0 check</span></td>
+                    <td><span class="risk-secure">SAFE</span></td>
+                    <td>View function</td>
+                </tr>
+                <tr>
+                    <td><code>quoteRemoveLiquidity</code></td>
+                    <td>Router.sol:137</td>
+                    <td><code>getPool()</code></td>
+                    <td><span class="risk-secure">✅ != 0 check</span></td>
+                    <td><span class="risk-secure">SAFE</span></td>
+                    <td>View function</td>
+                </tr>
+            </table>
+
+            <h3>Validation Pattern Comparison</h3>
+
+            <div class="code-block">
+<code>// ❌ VULNERABLE PATTERN (6 functions)
+function addLiquidity(...) public returns (...) {
+    address pool = poolFor(tokenA, tokenB, defaultFactory);  // Returns precomputed!
+    // NO VALIDATION HERE!
+    _safeTransferFrom(tokenA, _msgSender(), pool, amountA);  // Sends to possibly non-existent pool
+    IFPMM(pool).mint(to);  // Call to non-contract succeeds silently
+}
+
+// ✅ SAFE PATTERN (1 function only!)
+function getAmountsOut(...) public view returns (...) {
+    address pool = poolFor(routes[i].from, routes[i].to, factory);
+    if (!IRPoolFactory(factory).isPool(pool)) revert PoolDoesNotExist();  // ✅ VALIDATION!
+    amounts[i + 1] = IRPool(pool).getAmountOut(amounts[i], routes[i].from);
+}
+
+// ⚠️ PARTIAL PATTERN (swapExactTokensForTokens)
+function swapExactTokensForTokens(...) external returns (...) {
+    amounts = getAmountsOut(amountIn, routes);  // ✅ Validates here
+    if (amounts[amounts.length - 1] < amountOutMin) revert InsufficientOutputAmount();
+
+    // ⚠️ But then re-computes address without validation!
+    _safeTransferFrom(
+        routes[0].from, _msgSender(),
+        poolFor(routes[0].from, routes[0].to, routes[0].factory),  // ⚠️ Re-computed!
+        amounts[0]
+    );
+    _swap(amounts, routes, to);  // Uses poolFor again without validation
+}</code>
+            </div>
+
+            <h3>Why getAmountsOut is the Only Safe Function</h3>
+
+            <div class="success">
+                <strong>Router.sol:86-97:</strong>
+                <div class="code-block" style="margin-top: 10px;">
+<code>function getAmountsOut(uint256 amountIn, Route[] memory routes)
+  public view returns (uint256[] memory amounts)
+{
+  if (routes.length < 1) revert InvalidPath();
+  amounts = new uint256[](routes.length + 1);
+  amounts[0] = amountIn;
+  uint256 _length = routes.length;
+  for (uint256 i = 0; i < _length; i++) {
+    address factory = routes[i].factory == address(0) ? defaultFactory : routes[i].factory;
+    address pool = poolFor(routes[i].from, routes[i].to, factory);
+
+    // ✅ THE CRITICAL LINE!
+    if (!IRPoolFactory(factory).isPool(pool)) revert PoolDoesNotExist();
+
+    amounts[i + 1] = IRPool(pool).getAmountOut(amounts[i], routes[i].from);
+  }
+}</code>
+                </div>
+                <p style="margin-top: 15px;"><strong>This is the ONLY Router function that validates pool existence before using it!</strong></p>
+            </div>
+        </div>
+
+        <div id="recommendations" class="section">
+            <h2>🛡️ Security Recommendations</h2>
+
+            <div class="mitigation">
+                <h4>Priority 1: CRITICAL - Add Pool Validation to All Router Functions</h4>
+
+                <p><strong>Files:</strong> Router.sol</p>
+                <p><strong>Impact:</strong> Prevents all non-existent pool attack vectors</p>
+                <p><strong>Effort:</strong> LOW (add helper function + 6 function updates)</p>
+
+                <div class="code-block" style="margin-top: 15px;">
+<code>// Step 1: Add internal validation helper
+function _getValidatedPool(address tokenA, address tokenB, address factory)
+  internal view returns (address pool)
+{
+  pool = IRPoolFactory(factory).getOrPrecomputeProxyAddress(tokenA, tokenB);
+  if (!IRPoolFactory(factory).isPool(pool)) revert PoolDoesNotExist();
+  return pool;
+}
+
+// Step 2: Update addLiquidity
+function addLiquidity(
+  address tokenA,
+  address tokenB,
+  uint256 amountADesired,
+  uint256 amountBDesired,
+  uint256 amountAMin,
+  uint256 amountBMin,
+  address to,
+  uint256 deadline
+) public ensure(deadline) returns (uint256 amountA, uint256 amountB, uint256 liquidity) {
+  (amountA, amountB) = _addLiquidity(tokenA, tokenB, amountADesired, amountBDesired, amountAMin, amountBMin);
+
+  // ✅ CHANGE: Use validated pool
+  address pool = _getValidatedPool(tokenA, tokenB, defaultFactory);
+
+  _safeTransferFrom(tokenA, _msgSender(), pool, amountA);
+  _safeTransferFrom(tokenB, _msgSender(), pool, amountB);
+  liquidity = IFPMM(pool).mint(to);
+}
+
+// Step 3: Update removeLiquidity
+function removeLiquidity(
+  address tokenA,
+  address tokenB,
+  uint256 liquidity,
+  uint256 amountAMin,
+  uint256 amountBMin,
+  address to,
+  uint256 deadline
+) public ensure(deadline) returns (uint256 amountA, uint256 amountB) {
+  // ✅ CHANGE: Use validated pool
+  address pool = _getValidatedPool(tokenA, tokenB, defaultFactory);
+
+  IERC20(pool).safeTransferFrom(_msgSender(), pool, liquidity);
+  (uint256 amount0, uint256 amount1) = IFPMM(pool).burn(to);
+  (address token0, ) = sortTokens(tokenA, tokenB);
+  (amountA, amountB) = tokenA == token0 ? (amount0, amount1) : (amount1, amount0);
+  if (amountA < amountAMin) revert InsufficientAmountA();
+  if (amountB < amountBMin) revert InsufficientAmountB();
+}
+
+// Step 4: Update _swap
+function _swap(uint256[] memory amounts, Route[] memory routes, address _to) internal virtual {
+  uint256 _length = routes.length;
+
+  // ✅ CHANGE: Validate first pool
+  address currentPool = _getValidatedPool(routes[0].from, routes[0].to, routes[0].factory);
+
+  for (uint256 i = 0; i < _length; i++) {
+    IRouter.Route memory currentRoute = routes[i];
+    (address token0, ) = sortTokens(currentRoute.from, currentRoute.to);
+    uint256 amountOut = amounts[i + 1];
+    (uint256 amount0Out, uint256 amount1Out) = currentRoute.from == token0
+      ? (uint256(0), amountOut)
+      : (amountOut, uint256(0));
+
+    // ✅ CHANGE: Validate next pool
+    address to = i < _length - 1
+      ? _getValidatedPool(routes[i + 1].from, routes[i + 1].to, routes[i + 1].factory)
+      : _to;
+
+    IRPool(currentPool).swap(amount0Out, amount1Out, to, new bytes(0));
+    currentPool = to;
+  }
+}
+
+// Step 5: Update zapIn
+function zapIn(
+  address tokenIn,
+  uint256 amountInA,
+  uint256 amountInB,
+  Zap calldata zapInPool,
+  Route[] calldata routesA,
+  Route[] calldata routesB,
+  address to
+) external payable returns (uint256 liquidity) {
+  uint256 amountIn = amountInA + amountInB;
+  address _tokenIn = tokenIn;
+
+  if (msg.value != 0) revert ETHTransferFailed();
+  _safeTransferFrom(_tokenIn, _msgSender(), address(this), amountIn);
+
+  _zapSwap(_tokenIn, amountInA, amountInB, zapInPool, routesA, routesB);
+  _zapInLiquidity(zapInPool);
+
+  // ✅ CHANGE: Validate pool
+  address pool = _getValidatedPool(zapInPool.tokenA, zapInPool.tokenB, zapInPool.factory);
+
+  liquidity = IFPMM(pool).mint(to);
+
+  _returnAssets(tokenIn);
+  _returnAssets(zapInPool.tokenA);
+  _returnAssets(zapInPool.tokenB);
+}
+
+// Step 6: Update _zapSwap
+function _zapSwap(
+  address tokenIn,
+  uint256 amountInA,
+  uint256 amountInB,
+  Zap calldata zapInPool,
+  Route[] calldata routesA,
+  Route[] calldata routesB
+) internal {
+  address tokenA = zapInPool.tokenA;
+  address tokenB = zapInPool.tokenB;
+  address factory = zapInPool.factory;
+
+  // ✅ CHANGE: Validate pool first
+  address pool = _getValidatedPool(tokenA, tokenB, factory);
+
+  {
+    // This reserve check is now redundant but harmless
+    (uint256 reserve0, uint256 reserve1, ) = IRPool(pool).getReserves();
+    if (reserve0 <= MINIMUM_LIQUIDITY || reserve1 <= MINIMUM_LIQUIDITY) revert PoolDoesNotExist();
+  }
+
+  if (tokenIn != tokenA) {
+    if (routesA[routesA.length - 1].to != tokenA) revert InvalidRouteA();
+    _internalSwap(tokenIn, amountInA, zapInPool.amountOutMinA, routesA);
+  }
+  if (tokenIn != tokenB) {
+    if (routesB[routesB.length - 1].to != tokenB) revert InvalidRouteB();
+    _internalSwap(tokenIn, amountInB, zapInPool.amountOutMinB, routesB);
+  }
+}</code>
+                </div>
+
+                <p style="margin-top: 20px;"><strong>Testing Requirements:</strong></p>
+                <ul>
+                    <li>Test all functions revert when pool doesn't exist</li>
+                    <li>Test functions succeed when pool exists</li>
+                    <li>Test with pools removed from registry after creation</li>
+                    <li>Fuzz test with random token pairs</li>
+                </ul>
+            </div>
+
+            <div class="mitigation" style="margin-top: 30px;">
+                <h4>Priority 2: HIGH - Add Factory Validation to Initialize</h4>
+
+                <p><strong>Files:</strong> FPMM.sol, FPMMFactory.sol</p>
+                <p><strong>Impact:</strong> Defense-in-depth if deployment flow changes</p>
+                <p><strong>Effort:</strong> MEDIUM (requires factory parameter + validation)</p>
+
+                <div class="code-block" style="margin-top: 15px;">
+<code>// Option A: Strict Factory Check
+// FPMM.sol
+function initialize(
+  address _token0,
+  address _token1,
+  address _oracleAdapter,
+  address _referenceRateFeedID,
+  bool _invertRateFeed,
+  address _initialOwner,
+  address _expectedFactory,  // ✅ NEW PARAMETER
+  FPMMParams calldata _params
+) external initializer {
+  FPMMStorage storage $ = _getFPMMStorage();
+
+  // ✅ NEW: Validate caller is expected factory
+  if (msg.sender != _expectedFactory) revert UnauthorizedInitializer();
+
+  $.token0 = _token0;
+  $.token1 = _token1;
+  $.factory = _expectedFactory;  // Store factory for future reference
+
+  // ... rest of initialization
+}
+
+// FPMMFactory.sol - Update deployment
+function _deployNewProxy(...) internal returns (address) {
+  (address expectedProxyAddress, bytes32 salt) = _computeProxyAddressAndSalt(_token0, _token1);
+
+  bytes memory initData = abi.encodeWithSelector(
+    IFPMM.initialize.selector,
+    _token0,
+    _token1,
+    _oracleAdapter,
+    _referenceRateFeedID,
+    _invertRateFeed,
+    _owner,
+    address(this),  // ✅ NEW: Pass factory address
+    _params
+  );
+
+  // ... rest of deployment
+}
+
+// Option B: Factory Registry Check (More Flexible)
+function initialize(..., address _factoryRegistry, ...) external initializer {
+  // ✅ Validate caller is approved factory
+  if (!IFactoryRegistry(_factoryRegistry).isPoolFactoryApproved(msg.sender)) {
+    revert UnauthorizedFactory();
+  }
+  // ... rest of initialization
+}</code>
+                </div>
+            </div>
+
+            <div class="mitigation" style="margin-top: 30px;">
+                <h4>Priority 3: MEDIUM - Cache Validated Pools in swapExactTokensForTokens</h4>
+
+                <p><strong>Files:</strong> Router.sol</p>
+                <p><strong>Impact:</strong> Eliminates race condition between validation and usage</p>
+                <p><strong>Effort:</strong> MEDIUM (refactor internal functions)</p>
+
+                <div class="code-block" style="margin-top: 15px;">
+<code>// New internal function that returns both amounts and validated pools
+function _getAmountsOutWithPools(uint256 amountIn, Route[] memory routes)
+  internal view returns (uint256[] memory amounts, address[] memory pools)
+{
+  if (routes.length < 1) revert InvalidPath();
+  amounts = new uint256[](routes.length + 1);
+  pools = new address[](routes.length);  // ✅ NEW: Cache validated pools
+  amounts[0] = amountIn;
+
+  uint256 _length = routes.length;
+  for (uint256 i = 0; i < _length; i++) {
+    address factory = routes[i].factory == address(0) ? defaultFactory : routes[i].factory;
+    address pool = poolFor(routes[i].from, routes[i].to, factory);
+
+    // Validate pool
+    if (!IRPoolFactory(factory).isPool(pool)) revert PoolDoesNotExist();
+
+    pools[i] = pool;  // ✅ Cache validated pool address
+    amounts[i + 1] = IRPool(pool).getAmountOut(amounts[i], routes[i].from);
+  }
+
+  return (amounts, pools);
+}
+
+// Updated swap that uses cached pools
+function _swapWithValidatedPools(
+  uint256[] memory amounts,
+  Route[] memory routes,
+  address[] memory validatedPools,  // ✅ Use cached pools
+  address _to
+) internal virtual {
+  uint256 _length = routes.length;
+  address currentPool = validatedPools[0];  // ✅ Use cached
+
+  for (uint256 i = 0; i < _length; i++) {
+    IRouter.Route memory currentRoute = routes[i];
+    (address token0, ) = sortTokens(currentRoute.from, currentRoute.to);
+    uint256 amountOut = amounts[i + 1];
+    (uint256 amount0Out, uint256 amount1Out) = currentRoute.from == token0
+      ? (uint256(0), amountOut)
+      : (amountOut, uint256(0));
+
+    address to = i < _length - 1 ? validatedPools[i + 1] : _to;  // ✅ Use cached
+
+    IRPool(currentPool).swap(amount0Out, amount1Out, to, new bytes(0));
+    currentPool = to;
+  }
+}
+
+// Updated swapExactTokensForTokens
+function swapExactTokensForTokens(
+  uint256 amountIn,
+  uint256 amountOutMin,
+  Route[] calldata routes,
+  address to,
+  uint256 deadline
+) external ensure(deadline) returns (uint256[] memory amounts) {
+  // ✅ Get amounts and cached validated pools in single call
+  address[] memory validatedPools;
+  (amounts, validatedPools) = _getAmountsOutWithPools(amountIn, routes);
+
+  if (amounts[amounts.length - 1] < amountOutMin) revert InsufficientOutputAmount();
+
+  // ✅ Use cached pool address (validated earlier)
+  _safeTransferFrom(routes[0].from, _msgSender(), validatedPools[0], amounts[0]);
+
+  // ✅ Use validated pools throughout swap
+  _swapWithValidatedPools(amounts, routes, validatedPools, to);
+}</code>
+                </div>
+
+                <p style="margin-top: 20px;"><strong>Benefits:</strong></p>
+                <ul>
+                    <li>Eliminates TOCTOU (Time-Of-Check-Time-Of-Use) race condition</li>
+                    <li>Saves gas (no redundant pool lookups)</li>
+                    <li>Clearer code flow (validate once, use everywhere)</li>
+                </ul>
+            </div>
+
+            <div class="mitigation" style="margin-top: 30px;">
+                <h4>Priority 4: LOW - Document getOrPrecomputeProxyAddress Behavior</h4>
+
+                <p><strong>Files:</strong> FPMMFactory.sol, IRPoolFactory.sol</p>
+                <p><strong>Impact:</strong> Prevents developer misuse</p>
+                <p><strong>Effort:</strong> VERY LOW (documentation only)</p>
+
+                <div class="code-block" style="margin-top: 15px;">
+<code>/**
+ * @notice Returns pool address if it exists, otherwise returns precomputed address
+ *
+ * @dev ⚠️ WARNING: This function returns an address even if no pool exists at that location.
+ *      The returned address is either:
+ *      1. An actual deployed pool (if it exists in the registry), OR
+ *      2. The precomputed CREATE3 address where a pool WOULD be deployed
+ *
+ *      ALWAYS validate with isPool() before sending funds to the returned address!
+ *
+ *      Example safe usage:
+ *      ```
+ *      address pool = factory.getOrPrecomputeProxyAddress(tokenA, tokenB);
+ *      if (!factory.isPool(pool)) revert PoolDoesNotExist();
+ *      // Now safe to use pool
+ *      ```
+ *
+ * @param token0 First token address (will be sorted internally)
+ * @param token1 Second token address (will be sorted internally)
+ * @return address Pool address (may not exist on-chain - MUST validate!)
+ */
+function getOrPrecomputeProxyAddress(address token0, address token1)
+  public view returns (address)
+{
+  address pool = getPool(token0, token1);
+  if (pool != address(0)) {
+    return pool;
+  }
+
+  (token0, token1) = sortTokens(token0, token1);
+  (address precomputedProxyAddress, ) = _computeProxyAddressAndSalt(token0, token1);
+  return precomputedProxyAddress;
+}</code>
+                </div>
+            </div>
+
+            <div class="info" style="margin-top: 30px;">
+                <h4>📋 Implementation Checklist</h4>
+                <ul>
+                    <li>☐ Implement <code>_getValidatedPool</code> helper in Router</li>
+                    <li>☐ Update <code>addLiquidity</code> to use validated pool</li>
+                    <li>☐ Update <code>removeLiquidity</code> to use validated pool</li>
+                    <li>☐ Update <code>_swap</code> to use validated pools</li>
+                    <li>☐ Update <code>zapIn</code> to use validated pool</li>
+                    <li>☐ Update <code>_zapSwap</code> to use validated pool</li>
+                    <li>☐ Add factory validation to <code>FPMM.initialize</code></li>
+                    <li>☐ Cache validated pools in <code>swapExactTokensForTokens</code></li>
+                    <li>☐ Add comprehensive documentation warnings</li>
+                    <li>☐ Write unit tests for all validation paths</li>
+                    <li>☐ Write integration tests for attack scenarios</li>
+                    <li>☐ Fuzz test Router with random token pairs</li>
+                    <li>☐ Update deployment scripts with new init params</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="section" style="margin-top: 30px; text-align: center; padding: 40px;">
+            <h2 style="color: #00d4ff; margin-bottom: 20px;">🎯 Final Summary</h2>
+
+            <div style="display: grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap: 20px; margin-top: 30px;">
+                <div style="background: rgba(76, 175, 80, 0.1); border: 2px solid #4caf50; border-radius: 10px; padding: 20px;">
+                    <div class="emoji" style="font-size: 3em;">✅</div>
+                    <h3 style="color: #66bb6a;">CREATE3 Security</h3>
+                    <p>Guarded salt prevents front-running</p>
+                    <p style="margin-top: 10px; color: #4caf50; font-weight: bold;">SECURE</p>
+                </div>
+
+                <div style="background: rgba(76, 175, 80, 0.1); border: 2px solid #4caf50; border-radius: 10px; padding: 20px;">
+                    <div class="emoji" style="font-size: 3em;">✅</div>
+                    <h3 style="color: #66bb6a;">Initialization</h3>
+                    <p>Atomic deployment blocks attacks</p>
+                    <p style="margin-top: 10px; color: #4caf50; font-weight: bold;">SECURE</p>
+                </div>
+
+                <div style="background: rgba(255, 152, 0, 0.1); border: 2px solid #ff9800; border-radius: 10px; padding: 20px;">
+                    <div class="emoji" style="font-size: 3em;">⚠️</div>
+                    <h3 style="color: #ffa726;">Router Validation</h3>
+                    <p>6/10 functions lack pool checks</p>
+                    <p style="margin-top: 10px; color: #ff9800; font-weight: bold;">VULNERABLE</p>
+                </div>
+
+                <div style="background: rgba(33, 150, 243, 0.1); border: 2px solid #2196f3; border-radius: 10px; padding: 20px;">
+                    <div class="emoji" style="font-size: 3em;">🛡️</div>
+                    <h3 style="color: #42a5f5;">Fix Complexity</h3>
+                    <p>Add validation helper + 6 updates</p>
+                    <p style="margin-top: 10px; color: #2196f3; font-weight: bold;">LOW EFFORT</p>
+                </div>
+            </div>
+
+            <div style="margin-top: 40px; padding: 25px; background: rgba(255, 193, 7, 0.1); border-radius: 10px; border: 2px solid #ffc107;">
+                <h3 style="color: #ffc107; margin-bottom: 15px;">📌 Critical Action Required</h3>
+                <p style="font-size: 1.1em; line-height: 1.8;">
+                    <strong>Add <code>isPool()</code> validation to all Router state-changing functions before mainnet deployment.</strong>
+                    <br><br>
+                    Without this fix, users can permanently lose funds by interacting with non-existent pools.
+                </p>
+            </div>
+
+            <p style="margin-top: 40px; color: #a0a0a0; font-size: 0.9em;">
+                Analysis completed: November 30, 2025<br>
+                See <code>CREATE3_SECURITY_ANALYSIS.md</code> for detailed documentation
+            </p>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            themeVariables: {
+                primaryColor: '#00d4ff',
+                primaryTextColor: '#1a1a2e',
+                primaryBorderColor: '#0099cc',
+                lineColor: '#0099cc',
+                secondaryColor: '#4db8ff',
+                tertiaryColor: '#80d4ff',
+                background: '#ffffff',
+                mainBkg: '#ffffff',
+                secondBkg: '#f0f0f0',
+                tertiaryBkg: '#e0e0e0'
+            },
+            flowchart: {
+                curve: 'basis',
+                padding: 20
+            },
+            sequence: {
+                diagramMarginX: 50,
+                diagramMarginY: 10,
+                actorMargin: 50,
+                width: 150,
+                height: 65,
+                boxMargin: 10,
+                boxTextMargin: 5,
+                noteMargin: 10,
+                messageMargin: 35
+            }
+        });
+    </script>
+</body>
+</html>

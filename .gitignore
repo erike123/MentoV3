@@ -1,0 +1,23 @@
+# Exclude protocol repositories (separate repos)
+mento-core/
+bold/
+
+# Node modules
+node_modules/
+package-lock.json
+
+# Build artifacts
+*.log
+*.cache
+
+# IDE files
+.vscode/
+.idea/
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# Temporary files
+*.tmp
+*.temp

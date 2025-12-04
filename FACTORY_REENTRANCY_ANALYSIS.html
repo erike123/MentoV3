@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Factory Reentrancy Analysis - Attack Vector Investigation</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+            color: #e0e0e0;
+            line-height: 1.7;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px;
+            background: linear-gradient(135deg, #e67e22 0%, #d35400 100%);
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+        }
+
+        h1 {
+            color: #ffa726;
+            font-size: 2.5em;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(255, 167, 38, 0.5);
+        }
+
+        .section {
+            background: rgba(255, 255, 255, 0.04);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            border: 2px solid rgba(255, 167, 38, 0.3);
+        }
+
+        h2 {
+            color: #ffa726;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid rgba(255, 167, 38, 0.3);
+        }
+
+        .code-block {
+            background: #0d1117;
+            border-left: 4px solid #ffa726;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9em;
+        }
+
+        .code-block code {
+            color: #c9d1d9;
+        }
+
+        .finding {
+            margin: 20px 0;
+            padding: 20px;
+            border-radius: 10px;
+            border-left: 5px solid;
+        }
+
+        .finding.blocked {
+            border-color: #27ae60;
+            background: linear-gradient(135deg, rgba(39, 174, 96, 0.1) 0%, rgba(46, 204, 113, 0.1) 100%);
+        }
+
+        .finding.vulnerable {
+            border-color: #e74c3c;
+            background: linear-gradient(135deg, rgba(231, 76, 60, 0.1) 0%, rgba(192, 57, 43, 0.1) 100%);
+        }
+
+        .mermaid {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            border: 2px solid #ffa726;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 20px 0;
+        }
+
+        th {
+            background: rgba(255, 167, 38, 0.2);
+            color: #ffa726;
+            padding: 15px;
+            text-align: left;
+        }
+
+        td {
+            padding: 12px 15px;
+            border-bottom: 1px solid rgba(255, 167, 38, 0.1);
+        }
+
+        tr:hover {
+            background: rgba(255, 167, 38, 0.05);
+        }
+
+        .highlight {
+            background: rgba(255, 167, 38, 0.2);
+            padding: 2px 6px;
+            border-radius: 3px;
+            color: #ffa726;
+            font-weight: bold;
+        }
+
+        .attack-path {
+            background: rgba(231, 76, 60, 0.1);
+            border: 2px solid #e74c3c;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .defense {
+            background: rgba(39, 174, 96, 0.1);
+            border: 2px solid #27ae60;
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+        }
+
+        .step {
+            margin: 15px 0;
+            padding: 15px;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 8px;
+            border-left: 4px solid #ffa726;
+        }
+
+        .step-number {
+            display: inline-block;
+            background: #e67e22;
+            color: white;
+            width: 30px;
+            height: 30px;
+            line-height: 30px;
+            text-align: center;
+            border-radius: 50%;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>⚠️ Factory Reentrancy Analysis</h1>
+            <div style="font-size: 1.3em; margin-top: 10px; color: #fff;">
+                Can attacker escalate execution via delegatecall/reentrancy?
+            </div>
+        </header>
+
+        <div class="section">
+            <h2>🎯 Attack Hypothesis</h2>
+
+            <div class="attack-path">
+                <h3 style="color: #e74c3c;">Теория: Attacker накара Factory да извика негов код</h3>
+
+                <p style="font-size: 1.1em; margin: 15px 0;">
+                    Ако attacker може да накара Factory да извика <code>attacker.call()</code> или <code>attacker.delegatecall()</code>,
+                    тогава вътре в attacker code може да извика <code>CreateX.deployCreate3()</code> където <code>msg.sender == factory</code>.
+                </p>
+
+                <p style="font-size: 1.1em; margin: 15px 0;">
+                    Това би било <strong>escalation на изпълнение</strong> - attacker се маскира като factory.
+                </p>
+            </div>
+
+            <h3>Потенциални Attack Vectors:</h3>
+            <ol style="font-size: 1.05em; line-height: 1.8;">
+                <li><strong>Reentrancy</strong> - Factory вика external код, external код reenter обратно</li>
+                <li><strong>Delegatecall</strong> - Factory прави delegatecall към attacker code</li>
+                <li><strong>Callback hooks</strong> - Factory вика callback function на attacker</li>
+                <li><strong>Malicious token</strong> - ERC20 token с malicious hooks (transfer, symbol, etc.)</li>
+            </ol>
+        </div>
+
+        <div class="section">
+            <h2>🔍 External Calls в Factory</h2>
+
+            <h3>Къде Factory прави external calls?</h3>
+
+            <div class="code-block">
+<code><span style="color: #6a9955;">// FPMMFactory.sol:414 - CRITICAL POINT</span>
+bytes11 customSalt = bytes11(
+    uint88(uint256(keccak256(abi.encodePacked(
+        <span class="highlight">IERC20(token0).symbol()</span>,  <span style="color: #6a9955;">// ⚠️ EXTERNAL CALL #1</span>
+        <span class="highlight">IERC20(token1).symbol()</span>   <span style="color: #6a9955;">// ⚠️ EXTERNAL CALL #2</span>
+    ))))
+);
+
+<span style="color: #6a9955;">// FPMMFactory.sol:391 - EXTERNAL CALL #3</span>
+address newProxyAddress = <span class="highlight">ICreateX(CREATEX).deployCreate3</span>(salt, proxyBytecode);</code>
+            </div>
+
+            <table>
+                <tr>
+                    <th>Line</th>
+                    <th>External Call</th>
+                    <th>Target</th>
+                    <th>User-Controlled?</th>
+                    <th>Risk</th>
+                </tr>
+                <tr>
+                    <td>414</td>
+                    <td>token0.symbol()</td>
+                    <td>ERC20 Token</td>
+                    <td><span style="color: #e74c3c; font-weight: bold;">YES</span></td>
+                    <td><span style="color: #e74c3c; font-weight: bold;">HIGH</span></td>
+                </tr>
+                <tr>
+                    <td>414</td>
+                    <td>token1.symbol()</td>
+                    <td>ERC20 Token</td>
+                    <td><span style="color: #e74c3c; font-weight: bold;">YES</span></td>
+                    <td><span style="color: #e74c3c; font-weight: bold;">HIGH</span></td>
+                </tr>
+                <tr>
+                    <td>391</td>
+                    <td>CreateX.deployCreate3()</td>
+                    <td>CreateX Library</td>
+                    <td><span style="color: #27ae60; font-weight: bold;">NO</span></td>
+                    <td><span style="color: #27ae60; font-weight: bold;">LOW</span></td>
+                </tr>
+            </table>
+
+            <div style="margin-top: 20px; padding: 15px; background: rgba(231, 76, 60, 0.1); border-radius: 8px;">
+                <strong style="color: #e74c3c;">⚠️ КРИТИЧНО:</strong> Factory вика <code>token.symbol()</code> на user-provided token addresses!
+                Това е <strong>external call към user-controlled code</strong>.
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>💣 Attack Vector #1: Malicious Token Reentrancy</h2>
+
+            <h3>Attack Scenario:</h3>
+
+            <div class="mermaid">
+sequenceDiagram
+    participant Owner as Factory Owner
+    participant Factory as FPMMFactory
+    participant MalToken as MaliciousToken
+    participant CreateX as CreateX Library
+
+    Note over Owner,CreateX: Attack Setup
+
+    Owner->>Factory: deployFPMM(maliciousToken, USDC, ...)
+    activate Factory
+
+    Note over Factory: Начало на deployment
+
+    Factory->>Factory: _deployNewProxy()
+    Factory->>Factory: _computeProxyAddressAndSalt(malToken, USDC)
+
+    Note over Factory: Line 414: Извиква token.symbol()
+
+    Factory->>MalToken: symbol()
+    activate MalToken
+
+    Note over MalToken: ⚠️ MALICIOUS CODE EXECUTES<br/>msg.sender = Factory
+
+    Note over MalToken: Attack Option 1: Reenter Factory
+
+    MalToken->>Factory: deployFPMM(token0, token1, ...)
+    Note over Factory: ❌ FAILS<br/>onlyOwner modifier<br/>msg.sender = MalToken ≠ owner
+
+    Note over MalToken: Attack Option 2: Call CreateX directly
+
+    MalToken->>CreateX: deployCreate3(salt, bytecode)
+    Note over CreateX: msg.sender = MalToken<br/>NOT Factory!<br/>Different address computed
+
+    Note over MalToken: Attack Option 3: Call other contracts?
+
+    MalToken->>MalToken: Try to find exploitable function...
+
+    MalToken-->>Factory: return "EVIL"
+    deactivate MalToken
+
+    Factory->>Factory: Continue with deployment
+    Factory->>CreateX: deployCreate3(guardedSalt, proxyBytecode)
+
+    CreateX-->>Factory: newProxyAddress
+
+    deactivate Factory
+
+    Note over Owner,CreateX: 🛡️ ATTACK BLOCKED<br/>All state-changing functions are onlyOwner
+            </div>
+
+            <h3>Malicious Token Code:</h3>
+
+            <div class="code-block">
+<code><span style="color: #6a9955;">// Attack contract</span>
+<span style="color: #ff7b72;">contract</span> <span style="color: #d2a8ff;">MaliciousToken</span> {
+    <span style="color: #ff7b72;">bool</span> attacked = <span style="color: #ff7b72;">false</span>;
+
+    <span style="color: #ff7b72;">function</span> <span style="color: #d2a8ff;">symbol</span>() <span style="color: #ff7b72;">external returns</span> (<span style="color: #ff7b72;">string memory</span>) {
+        <span style="color: #ff7b72;">if</span> (!attacked) {
+            attacked = <span style="color: #ff7b72;">true</span>;
+
+            <span style="color: #6a9955;">// msg.sender = FPMMFactory</span>
+            IFPMMFactory factory = IFPMMFactory(msg.sender);
+
+            <span style="color: #6a9955;">// ❌ Option 1: Try to call onlyOwner functions</span>
+            factory.setOracleAdapter(attacker);  <span style="color: #6a9955;">// FAILS - onlyOwner</span>
+            factory.deployFPMM(...);              <span style="color: #6a9955;">// FAILS - onlyOwner</span>
+
+            <span style="color: #6a9955;">// ❌ Option 2: Try to call CreateX as factory</span>
+            <span style="color: #6a9955;">// This doesn't work because:</span>
+            ICreateX(CREATEX).deployCreate3(salt, bytecode);
+            <span style="color: #6a9955;">// msg.sender to CreateX = MaliciousToken, NOT Factory!</span>
+
+            <span style="color: #6a9955;">// ❌ Option 3: Try delegatecall escalation?</span>
+            <span style="color: #6a9955;">// Can't force factory to delegatecall our code</span>
+
+            <span style="color: #6a9955;">// ✅ Option 4: Read-only reentrancy?</span>
+            address pool = factory.getPool(token0, token1);  <span style="color: #6a9955;">// Returns address(0)</span>
+            <span style="color: #6a9955;">// But can't exploit this because can't change state</span>
+        }
+
+        <span style="color: #ff7b72;">return</span> <span style="color: #a5d6ff;">"EVIL"</span>;
+    }
+}
+
+<span style="color: #6a9955;">// WHY ATTACK FAILS:</span>
+<span style="color: #6a9955;">// 1. All state-changing functions in Factory are onlyOwner</span>
+<span style="color: #6a9955;">// 2. msg.sender during reentrancy = MaliciousToken, not owner</span>
+<span style="color: #6a9955;">// 3. Can't escalate to factory context via external call</span>
+<span style="color: #6a9955;">// 4. delegatecall not exposed to attacker</span></code>
+            </div>
+
+            <div class="finding blocked">
+                <h3 style="color: #27ae60;">✅ ATTACK BLOCKED</h3>
+
+                <p><strong>Защо не работи:</strong></p>
+                <ul style="line-height: 1.8;">
+                    <li>Всички state-changing functions са <code>onlyOwner</code></li>
+                    <li>msg.sender през reentrancy е MaliciousToken, НЕ owner</li>
+                    <li>External call НЕ променя msg.sender context</li>
+                    <li>Attacker не може да се маскира като factory</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>💣 Attack Vector #2: Delegatecall Escalation</h2>
+
+            <h3>Hypothesis: Може ли attacker да накара Factory да направи delegatecall?</h3>
+
+            <div class="code-block">
+<code><span style="color: #6a9955;">// Проверка за delegatecall в Factory</span>
+$ grep -n "delegatecall" FPMMFactory.sol
+
+<span style="color: #6a9955;">// Result: NO delegatecall found!</span>
+
+<span style="color: #6a9955;">// Проверка в други swap contracts:</span>
+$ grep -rn "delegatecall" contracts/swap/
+
+<span style="color: #6a9955;">// Found only in:</span>
+- router/utils/Address.sol:182  (library utility)
+- FPMMProxy.sol (TransparentUpgradeableProxy - expected)</code>
+            </div>
+
+            <div class="finding blocked">
+                <h3 style="color: #27ae60;">✅ NO DELEGATECALL EXPOSURE</h3>
+
+                <p><strong>Findings:</strong></p>
+                <ul style="line-height: 1.8;">
+                    <li>Factory <strong>НЕ използва</strong> delegatecall</li>
+                    <li>delegatecall е само в proxy constructor (expected behavior)</li>
+                    <li>Attacker <strong>НЕ МОЖЕ</strong> да накара Factory да delegatecall към malicious code</li>
+                    <li>No escalation path via delegatecall</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>💣 Attack Vector #3: Read-Only Reentrancy</h2>
+
+            <h3>Може ли attacker да exploit inconsistent state?</h3>
+
+            <div class="step">
+                <span class="step-number">1</span>
+                <strong>Deployment Flow Analysis:</strong>
+
+                <div class="code-block" style="margin-top: 10px;">
+<code>deployFPMM(token0, token1)
+  → Line 246: <span style="color: #6a9955;">// Check pool doesn't exist</span>
+    require(getPool(token0, token1) == address(0))
+
+  → Line 248: _deployFPMMProxy()
+    → Line 332: _deployNewProxy()
+      → Line 376: _computeProxyAddressAndSalt(token0, token1)
+        → Line 414: <span class="highlight">token0.symbol()</span>  <span style="color: #6a9955;">// ⚠️ EXTERNAL CALL</span>
+
+          <span style="color: #6a9955;">// Malicious token can reenter here:</span>
+          → MaliciousToken.symbol():
+            → factory.getPool(token0, token1)  <span style="color: #6a9955;">// Returns address(0)</span>
+            → <span style="color: #6a9955;">// Pool not yet registered!</span>
+
+      → Line 391: CreateX.deployCreate3()
+      → Line 392: assert(newProxyAddress == expectedProxyAddress)
+
+  → Line 344-347: <span style="color: #6a9955;">// Register pool (AFTER external calls)</span>
+    $.deployedFPMMs[token0][token1] = newProxyAddress
+    $.isPool[newProxyAddress] = true</code>
+                </div>
+            </div>
+
+            <div class="step">
+                <span class="step-number">2</span>
+                <strong>Може ли attacker да exploit timing?</strong>
+
+                <p style="margin-top: 10px;">Attacker види че pool не съществува (през reentrancy), но не може да:</p>
+                <ul style="line-height: 1.8;">
+                    <li>❌ Deploy duplicate pool - <code>deployFPMM</code> е <code>onlyOwner</code></li>
+                    <li>❌ Променя Factory storage - всички setters са <code>onlyOwner</code></li>
+                    <li>❌ Interrupt deployment - external call е read-only</li>
+                    <li>❌ Hijack address - CREATE3 protection работи</li>
+                </ul>
+            </div>
+
+            <div class="finding blocked">
+                <h3 style="color: #27ae60;">✅ READ-ONLY REENTRANCY HARMLESS</h3>
+
+                <p><strong>Защо:</strong></p>
+                <ul style="line-height: 1.8;">
+                    <li>Pool registration е <strong>СЛЕД</strong> external calls (Checks-Effects-Interactions)</li>
+                    <li>Attacker може да види inconsistent state but can't exploit it</li>
+                    <li>Всички actions изискват <code>onlyOwner</code> permissions</li>
+                    <li>No state mutation possible през reentrancy</li>
+                </ul>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>🛡️ Factory Security Mechanisms</h2>
+
+            <h3>Protection Layers:</h3>
+
+            <div class="defense">
+                <h4 style="color: #27ae60;">1. Access Control (onlyOwner)</h4>
+                <div class="code-block">
+<code><span style="color: #6a9955;">// ALL state-changing functions are protected:</span>
+
+<span style="color: #ff7b72;">function</span> setOracleAdapter(...) <span style="color: #ff7b72;">public</span> <span class="highlight">onlyOwner</span> { ... }
+<span style="color: #ff7b72;">function</span> setProxyAdmin(...) <span style="color: #ff7b72;">public</span> <span class="highlight">onlyOwner</span> { ... }
+<span style="color: #ff7b72;">function</span> setDefaultParams(...) <span style="color: #ff7b72;">public</span> <span class="highlight">onlyOwner</span> { ... }
+<span style="color: #ff7b72;">function</span> registerFPMMImplementation(...) <span style="color: #ff7b72;">public</span> <span class="highlight">onlyOwner</span> { ... }
+<span style="color: #ff7b72;">function</span> deployFPMM(...) <span style="color: #ff7b72;">external</span> <span class="highlight">onlyOwner</span> { ... }
+
+<span style="color: #6a9955;">// Result: Attacker can't call ANY state-changing function via reentrancy</span></code>
+                </div>
+            </div>
+
+            <div class="defense">
+                <h4 style="color: #27ae60;">2. Checks-Effects-Interactions Pattern</h4>
+                <div class="code-block">
+<code><span style="color: #6a9955;">// Good pattern: State changes AFTER external calls</span>
+
+<span style="color: #ff7b72;">function</span> deployFPMM(...) {
+    <span style="color: #6a9955;">// 1. CHECKS</span>
+    require(getPool(token0, token1) == address(0));
+
+    <span style="color: #6a9955;">// 2. INTERACTIONS (external calls)</span>
+    address pool = _deployNewProxy(...);  <span style="color: #6a9955;">// Calls token.symbol() + CreateX</span>
+
+    <span style="color: #6a9955;">// 3. EFFECTS (state changes AFTER external calls)</span>
+    $.deployedFPMMs[token0][token1] = pool;  <span style="color: #6a9955;">// ✅ Safe</span>
+    $.isPool[pool] = true;
+}</code>
+                </div>
+            </div>
+
+            <div class="defense">
+                <h4 style="color: #27ae60;">3. No Delegatecall Exposure</h4>
+                <p style="margin-top: 10px;">Factory НЕ използва delegatecall към user-controlled code.</p>
+            </div>
+
+            <div class="defense">
+                <h4 style="color: #27ae60;">4. CreateX Bytecode Verification</h4>
+                <div class="code-block">
+<code><span style="color: #6a9955;">// Constructor verifies CreateX is legitimate:</span>
+bytes32 createXCodeHash;
+assembly {
+    createXCodeHash := extcodehash(CREATEX)
+}
+<span style="color: #ff7b72;">if</span> (createXCodeHash != CREATEX_BYTECODE_HASH) <span style="color: #ff7b72;">revert</span>;</code>
+                </div>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>📊 Reentrancy Guard Analysis</h2>
+
+            <h3>Има ли ReentrancyGuard в Factory?</h3>
+
+            <div class="code-block">
+<code><span style="color: #6a9955;">// Check for ReentrancyGuard usage:</span>
+$ grep -n "ReentrancyGuard\|nonReentrant" FPMMFactory.sol
+
+<span style="color: #6a9955;">// Result: NO ReentrancyGuard!</span>
+
+<span style="color: #6a9955;">// Other contracts HAVE it:</span>
+- FPMM.sol: ReentrancyGuardUpgradeable + nonReentrant modifiers
+- Broker.sol: ReentrancyGuard + nonReentrant modifiers
+- VirtualPool.sol: ReentrancyGuard + nonReentrant modifiers
+
+<span style="color: #6a9955;">// But Factory doesn't use it</span></code>
+            </div>
+
+            <h3>Нужен ли е ReentrancyGuard?</h3>
+
+            <table>
+                <tr>
+                    <th>Factor</th>
+                    <th>Analysis</th>
+                    <th>Conclusion</th>
+                </tr>
+                <tr>
+                    <td>External Calls</td>
+                    <td>token.symbol() може да reenter</td>
+                    <td style="color: #e74c3c;">Risk exists</td>
+                </tr>
+                <tr>
+                    <td>State Changes</td>
+                    <td>ALL protected by onlyOwner</td>
+                    <td style="color: #27ae60;">Protected</td>
+                </tr>
+                <tr>
+                    <td>msg.sender Check</td>
+                    <td>onlyOwner validates msg.sender</td>
+                    <td style="color: #27ae60;">Protected</td>
+                </tr>
+                <tr>
+                    <td>CEI Pattern</td>
+                    <td>Effects AFTER Interactions</td>
+                    <td style="color: #27ae60;">Correct</td>
+                </tr>
+                <tr>
+                    <td>Overall Need</td>
+                    <td>Defense-in-depth would be good</td>
+                    <td style="color: #ffa726;">OPTIONAL</td>
+                </tr>
+            </table>
+
+            <div style="margin-top: 20px; padding: 15px; background: rgba(255, 167, 38, 0.1); border-radius: 8px; border: 2px solid #ffa726;">
+                <h4 style="color: #ffa726;">💡 Recommendation:</h4>
+                <p style="line-height: 1.8;">
+                    ReentrancyGuard НЕ Е strictly необходим защото onlyOwner защитата е достатъчна.
+                    Но за <strong>defense-in-depth</strong> би било добре да се добави.
+                </p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>✅ Final Verdict</h2>
+
+            <div style="background: linear-gradient(135deg, rgba(39, 174, 96, 0.2) 0%, rgba(46, 204, 113, 0.2) 100%); border: 3px solid #27ae60; border-radius: 15px; padding: 30px; margin: 30px 0;">
+                <h3 style="color: #2ecc71; text-align: center; font-size: 2em; margin-bottom: 20px;">
+                    🛡️ FACTORY Е SECURE ОТ REENTRANCY
+                </h3>
+
+                <div style="font-size: 1.1em; line-height: 2;">
+                    <p><strong>Attack Vector Analysis:</strong></p>
+                    <ul>
+                        <li>✅ <strong>Malicious Token Reentrancy:</strong> BLOCKED by onlyOwner</li>
+                        <li>✅ <strong>Delegatecall Escalation:</strong> NOT POSSIBLE (no delegatecall exposure)</li>
+                        <li>✅ <strong>Read-Only Reentrancy:</strong> HARMLESS (can't mutate state)</li>
+                        <li>✅ <strong>msg.sender Spoofing:</strong> NOT POSSIBLE (EVM prevents)</li>
+                    </ul>
+
+                    <p style="margin-top: 20px;"><strong>Protection Mechanisms:</strong></p>
+                    <ul>
+                        <li>✅ All state-changing functions are <code>onlyOwner</code></li>
+                        <li>✅ Checks-Effects-Interactions pattern followed</li>
+                        <li>✅ No delegatecall to user code</li>
+                        <li>✅ CreateX bytecode verified</li>
+                    </ul>
+
+                    <p style="margin-top: 20px;"><strong>Slither Warnings:</strong></p>
+                    <ul>
+                        <li>Lines 264, 316: <code>reentrancy-benign</code> - Correctly marked as benign</li>
+                        <li>Developers correctly identified reentrancy is not exploitable</li>
+                    </ul>
+                </div>
+            </div>
+
+            <div style="margin-top: 30px; padding: 20px; background: rgba(255, 255, 255, 0.05); border-radius: 10px;">
+                <h3 style="color: #ffa726;">📋 Summary:</h3>
+
+                <table>
+                    <tr>
+                        <th>Attack Type</th>
+                        <th>Feasibility</th>
+                        <th>Impact</th>
+                        <th>Status</th>
+                    </tr>
+                    <tr>
+                        <td>Token Symbol Reentrancy</td>
+                        <td><span style="color: #e74c3c;">POSSIBLE</span></td>
+                        <td><span style="color: #27ae60;">NONE</span></td>
+                        <td><span style="color: #27ae60; font-weight: bold;">SAFE</span></td>
+                    </tr>
+                    <tr>
+                        <td>Delegatecall Escalation</td>
+                        <td><span style="color: #27ae60;">IMPOSSIBLE</span></td>
+                        <td>N/A</td>
+                        <td><span style="color: #27ae60; font-weight: bold;">SAFE</span></td>
+                    </tr>
+                    <tr>
+                        <td>State Mutation via Reentrancy</td>
+                        <td><span style="color: #e74c3c;">BLOCKED</span></td>
+                        <td><span style="color: #27ae60;">NONE</span></td>
+                        <td><span style="color: #27ae60; font-weight: bold;">SAFE</span></td>
+                    </tr>
+                    <tr>
+                        <td>msg.sender Spoofing</td>
+                        <td><span style="color: #27ae60;">IMPOSSIBLE</span></td>
+                        <td>N/A</td>
+                        <td><span style="color: #27ae60; font-weight: bold;">SAFE</span></td>
+                    </tr>
+                </table>
+
+                <p style="margin-top: 20px; font-size: 1.2em; color: #2ecc71; font-weight: bold; text-align: center;">
+                    ✅ Attacker НЕ МОЖЕ да накара Factory да извика CreateX с factory като msg.sender
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            sequence: {
+                diagramMarginX: 50,
+                diagramMarginY: 10,
+                actorMargin: 50,
+                width: 150,
+                height: 65,
+                boxMargin: 10,
+                noteMargin: 10,
+                messageMargin: 35
+            }
+        });
+    </script>
+</body>
+</html>

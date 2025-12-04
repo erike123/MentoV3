@@ -1,0 +1,957 @@
+<!DOCTYPE html>
+<html lang="bg">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Router Validation Gap - Real Attack Scenario</title>
+    <script src="https://cdn.jsdelivr.net/npm/mermaid/dist/mermaid.min.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #0a0a0a 0%, #1a0a0a 100%);
+            color: #e0e0e0;
+            line-height: 1.6;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 20px;
+        }
+
+        header {
+            text-align: center;
+            padding: 40px 20px;
+            background: linear-gradient(135deg, #8B0000 0%, #4a0000 100%);
+            border-radius: 15px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            border: 2px solid #ff0000;
+        }
+
+        h1 {
+            color: #ff4444;
+            font-size: 2.8em;
+            margin-bottom: 10px;
+            text-shadow: 0 0 20px rgba(255, 0, 0, 0.5);
+        }
+
+        .subtitle {
+            color: #ffaaaa;
+            font-size: 1.3em;
+            margin: 10px 0;
+        }
+
+        .critical-badge {
+            display: inline-block;
+            padding: 12px 30px;
+            background: #d32f2f;
+            color: white;
+            border-radius: 25px;
+            font-weight: bold;
+            font-size: 1.1em;
+            margin: 20px 10px;
+            box-shadow: 0 0 20px rgba(211, 47, 47, 0.6);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { box-shadow: 0 0 20px rgba(211, 47, 47, 0.6); }
+            50% { box-shadow: 0 0 40px rgba(211, 47, 47, 0.9); }
+        }
+
+        .section {
+            background: rgba(255, 255, 255, 0.03);
+            border-radius: 15px;
+            padding: 30px;
+            margin-bottom: 30px;
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            border: 1px solid rgba(255, 68, 68, 0.2);
+        }
+
+        .section h2 {
+            color: #ff4444;
+            margin-bottom: 20px;
+            padding-bottom: 10px;
+            border-bottom: 2px solid rgba(255, 68, 68, 0.3);
+            font-size: 2em;
+        }
+
+        .section h3 {
+            color: #ff8888;
+            margin: 25px 0 15px 0;
+            font-size: 1.5em;
+        }
+
+        .mermaid {
+            background: rgba(255, 255, 255, 0.98);
+            border-radius: 10px;
+            padding: 20px;
+            margin: 20px 0;
+            box-shadow: 0 5px 20px rgba(255, 0, 0, 0.2);
+            border: 2px solid #ff4444;
+        }
+
+        .attack-box {
+            background: linear-gradient(135deg, rgba(211, 47, 47, 0.2) 0%, rgba(139, 0, 0, 0.2) 100%);
+            border: 3px solid #d32f2f;
+            border-radius: 12px;
+            padding: 25px;
+            margin: 25px 0;
+            box-shadow: 0 0 30px rgba(211, 47, 47, 0.3);
+        }
+
+        .attack-box h4 {
+            color: #ff6b6b;
+            font-size: 1.6em;
+            margin-bottom: 20px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .code-block {
+            background: #0a0a0a;
+            border-left: 4px solid #ff4444;
+            border-radius: 8px;
+            padding: 20px;
+            margin: 15px 0;
+            overflow-x: auto;
+            font-family: 'Courier New', monospace;
+            font-size: 0.95em;
+            box-shadow: inset 0 0 10px rgba(0, 0, 0, 0.5);
+        }
+
+        .code-block code {
+            color: #ff9999;
+        }
+
+        .vulnerable {
+            color: #ff4444;
+            font-weight: bold;
+            background: rgba(255, 68, 68, 0.1);
+            padding: 2px 8px;
+            border-radius: 4px;
+        }
+
+        .step {
+            background: rgba(255, 255, 255, 0.05);
+            border-left: 4px solid #ff4444;
+            padding: 15px 20px;
+            margin: 15px 0;
+            border-radius: 5px;
+        }
+
+        .step-number {
+            display: inline-block;
+            background: #d32f2f;
+            color: white;
+            width: 30px;
+            height: 30px;
+            line-height: 30px;
+            text-align: center;
+            border-radius: 50%;
+            margin-right: 10px;
+            font-weight: bold;
+        }
+
+        .impact-table {
+            width: 100%;
+            margin: 20px 0;
+            border-collapse: collapse;
+            background: rgba(0, 0, 0, 0.3);
+            border-radius: 10px;
+            overflow: hidden;
+        }
+
+        .impact-table th {
+            background: rgba(211, 47, 47, 0.3);
+            color: #ff6b6b;
+            padding: 15px;
+            text-align: left;
+            font-weight: bold;
+        }
+
+        .impact-table td {
+            padding: 15px;
+            border-bottom: 1px solid rgba(255, 68, 68, 0.1);
+        }
+
+        .impact-table tr:hover {
+            background: rgba(255, 68, 68, 0.05);
+        }
+
+        .critical-warning {
+            background: linear-gradient(135deg, rgba(211, 47, 47, 0.3) 0%, rgba(255, 87, 34, 0.3) 100%);
+            border: 3px solid #d32f2f;
+            border-radius: 12px;
+            padding: 25px;
+            margin: 30px 0;
+            box-shadow: 0 0 40px rgba(211, 47, 47, 0.4);
+            animation: warningPulse 3s infinite;
+        }
+
+        @keyframes warningPulse {
+            0%, 100% { border-color: #d32f2f; }
+            50% { border-color: #ff6b6b; }
+        }
+
+        .funds-lost {
+            font-size: 2em;
+            color: #ff4444;
+            font-weight: bold;
+            text-align: center;
+            margin: 20px 0;
+            text-shadow: 0 0 10px rgba(255, 68, 68, 0.5);
+        }
+
+        .comparison {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+            margin: 30px 0;
+        }
+
+        .good-box {
+            background: rgba(76, 175, 80, 0.1);
+            border: 2px solid #4caf50;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .good-box h4 {
+            color: #66bb6a;
+            margin-bottom: 15px;
+        }
+
+        .bad-box {
+            background: rgba(244, 67, 54, 0.1);
+            border: 2px solid #f44336;
+            border-radius: 10px;
+            padding: 20px;
+        }
+
+        .bad-box h4 {
+            color: #ff6b6b;
+            margin-bottom: 15px;
+        }
+
+        ul {
+            margin: 15px 0;
+            padding-left: 25px;
+        }
+
+        li {
+            margin: 10px 0;
+        }
+
+        @media (max-width: 768px) {
+            .comparison {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🔴 ROUTER VALIDATION GAP</h1>
+            <div class="subtitle">Real Attack Scenario Analysis</div>
+            <div class="subtitle" style="font-size: 1em; margin-top: 10px;">Router.sol - Critical Vulnerability</div>
+            <div style="margin-top: 20px;">
+                <span class="critical-badge">⚠️ ACTIVE EXPLOIT VECTOR</span>
+                <span class="critical-badge">💰 FUND LOSS RISK</span>
+            </div>
+        </header>
+
+        <div class="section">
+            <h2>⚡ Директен отговор на въпроса</h2>
+
+            <div class="comparison">
+                <div class="good-box">
+                    <h4>✅ CREATE3 Address Hijack</h4>
+                    <p><strong>Статус:</strong> НЕВЪЗМОЖЕН</p>
+                    <p><strong>Защита:</strong> Guarded salt с factory address</p>
+                    <p><strong>Заключение:</strong> Напълно защитено, няма риск</p>
+                </div>
+
+                <div class="bad-box">
+                    <h4>🔴 Router Validation Gap</h4>
+                    <p><strong>Статус:</strong> АКТИВНА УЯЗВИМОСТ</p>
+                    <p><strong>Проблем:</strong> Липсва isPool() validation</p>
+                    <p><strong>Заключение:</strong> РЕАЛЕН риск за fund loss</p>
+                </div>
+            </div>
+
+            <div class="critical-warning">
+                <h3 style="color: #ff4444; text-align: center; font-size: 1.8em; margin-bottom: 20px;">
+                    ⚠️ КРИТИЧНО: Защитите НЕ СА достатъчни в Router
+                </h3>
+                <p style="font-size: 1.2em; text-align: center;">
+                    CREATE3 deployment е secure, но <strong>Router може да изпраща funds към non-existent pools</strong>
+                </p>
+            </div>
+        </div>
+
+        <div class="section">
+            <h2>🎯 Attack Vector #1: User Error (Non-Existent Pool)</h2>
+
+            <div class="attack-box">
+                <h4>📋 Attack Profile</h4>
+                <table class="impact-table">
+                    <tr>
+                        <th>Parameter</th>
+                        <th>Value</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Attack Type</strong></td>
+                        <td>PASSIVE (не изисква attacker, само user грешка)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prerequisite</strong></td>
+                        <td>Pool за token pair НЕ е deployed</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Severity</strong></td>
+                        <td><span class="vulnerable">HIGH</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Likelihood</strong></td>
+                        <td><span style="color: #ffc107;">MEDIUM-LOW</span> (UI трябва да предотврати, но bug е възможен)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Funds at Risk</strong></td>
+                        <td>Всички tokens в транзакцията</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Recoverability</strong></td>
+                        <td><span class="vulnerable">NONE - tokens заключени завинаги</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Detection</strong></td>
+                        <td><span class="vulnerable">ТРУДНО - transaction succeeds, no error</span></td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>🔍 Детайлен Attack Flow</h3>
+
+            <div class="mermaid">
+sequenceDiagram
+    participant User as Alice (User)
+    participant UI as Frontend UI
+    participant Router as Router Contract
+    participant Factory as FPMMFactory
+    participant Ghost as 0xABCD...<br/>(Ghost Address)
+
+    Note over User,Ghost: ⚠️ SITUATION: Pool USDC/EUR НЕ е deployed!
+
+    User->>UI: Искам да добавя liquidity<br/>10,000 USDC + 10,000 EUR
+    activate UI
+
+    alt UI има bug или outdated cache
+        Note over UI: ❌ UI показва pool като available<br/>(cache от stale data)
+        UI-->>User: Pool е available ✓
+    else UI няма validation
+        Note over UI: ❌ UI не проверява pool existence
+        UI-->>User: Transaction готова
+    end
+
+    User->>Router: addLiquidity(USDC, EUR, 10000, 10000, ...)
+    activate Router
+
+    Note over Router: Step 1: Compute pool address
+    Router->>Factory: getOrPrecomputeProxyAddress(USDC, EUR)
+    activate Factory
+
+    Factory->>Factory: pool = deployedFPMMs[USDC][EUR]
+    Note over Factory: Returns address(0) - no pool!
+
+    Factory->>Factory: sortTokens(USDC, EUR)
+    Factory->>Factory: computeSalt(USDC, EUR)
+    Factory->>Factory: ICreateX.computeCreate3Address(salt)
+    Note over Factory: Изчислява къде БИ БИЛ pool-ът<br/>ако беше deployed
+
+    Factory-->>Router: 0xABCD1234... (precomputed address)
+    deactivate Factory
+
+    Note over Router: ⚠️ CRITICAL BUG:<br/>Router НЕ проверява isPool(0xABCD)!
+
+    Note over Router: Step 2: Transfer tokens
+    Router->>Router: _safeTransferFrom(USDC, user, 0xABCD, 10000)
+
+    Note over Ghost: ERC20.transfer към address 0xABCD
+    Note over Ghost: ✅ SUCCEEDS (valid address, no contract check)
+    Note over Ghost: Balance[0xABCD] = 10,000 USDC
+
+    Router->>Router: _safeTransferFrom(EUR, user, 0xABCD, 10000)
+
+    Note over Ghost: ERC20.transfer към address 0xABCD
+    Note over Ghost: ✅ SUCCEEDS (valid address, no contract check)
+    Note over Ghost: Balance[0xABCD] = 10,000 EUR
+
+    Note over Router: Step 3: Call mint
+    Router->>Ghost: IFPMM(0xABCD).mint(user)
+
+    Note over Ghost: Low-level call към non-contract:<br/>Returns 0x (empty bytes)<br/>❌ NO REVERT!
+
+    Ghost-->>Router: 0x (success = true, returndata = empty)
+
+    Note over Router: Router интерпретира 0x като success
+    Router-->>User: ✅ Transaction SUCCESS
+    deactivate Router
+
+    deactivate UI
+
+    Note over User,Ghost: 🔴 FINAL STATE:<br/>10,000 USDC LOCKED at 0xABCD<br/>10,000 EUR LOCKED at 0xABCD<br/>NO CONTRACT to retrieve them<br/>PERMANENT LOSS
+            </div>
+
+            <div class="critical-warning">
+                <div class="funds-lost">💸 $20,000 ЗАГУБЕНИ ЗАВИНАГИ 💸</div>
+                <p style="text-align: center; font-size: 1.2em; margin-top: 15px;">
+                    Tokens са изпратени към address без contract.<br>
+                    Няма private key, няма код, няма начин за recovery.
+                </p>
+            </div>
+
+            <h3>📝 Стъпка по стъпка разбивка:</h3>
+
+            <div class="step">
+                <span class="step-number">1</span>
+                <strong>User иска liquidity за USDC/EUR</strong>
+                <p>Pool за този pair НЕ е deployed. Factory го знае, но Router НЕ проверява.</p>
+            </div>
+
+            <div class="step">
+                <span class="step-number">2</span>
+                <strong>Router извиква getOrPrecomputeProxyAddress</strong>
+                <div class="code-block">
+<code>// FPMMFactory.sol:135-145
+function getOrPrecomputeProxyAddress(address token0, address token1)
+    public view returns (address)
+{
+    address pool = getPool(token0, token1);  // Returns address(0)
+    if (pool != address(0)) {
+        return pool;
+    }
+
+    // ⚠️ Pool не съществува, но функцията връща precomputed address!
+    (token0, token1) = sortTokens(token0, token1);
+    (address precomputedProxyAddress, ) = _computeProxyAddressAndSalt(token0, token1);
+    return precomputedProxyAddress;  // 0xABCD1234...
+}</code>
+                </div>
+            </div>
+
+            <div class="step">
+                <span class="step-number">3</span>
+                <strong>Router изпраща tokens БЕЗ validation</strong>
+                <div class="code-block">
+<code>// Router.sol:183-198
+function addLiquidity(...) public returns (...) {
+    (amountA, amountB) = _addLiquidity(...);
+
+    address pool = poolFor(tokenA, tokenB, defaultFactory);
+    // pool = 0xABCD1234... (no contract exists there!)
+
+    // ⚠️ MISSING: if (!factory.isPool(pool)) revert PoolDoesNotExist();
+
+    _safeTransferFrom(tokenA, _msgSender(), pool, amountA);  // ✅ Succeeds
+    _safeTransferFrom(tokenB, _msgSender(), pool, amountB);  // ✅ Succeeds
+
+    liquidity = IFPMM(pool).mint(to);  // Returns 0x, no revert
+}</code>
+                </div>
+            </div>
+
+            <div class="step">
+                <span class="step-number">4</span>
+                <strong>ERC20 transfer успява</strong>
+                <p>ERC20.transfer НЕ проверява дали recipient е contract. Просто updates balances.</p>
+                <div class="code-block">
+<code>// ERC20 transfer logic
+balances[from] -= amount;
+balances[to] += amount;  // 'to' може да е EOA, contract, или non-existent address
+emit Transfer(from, to, amount);</code>
+                </div>
+            </div>
+
+            <div class="step">
+                <span class="step-number">5</span>
+                <strong>Low-level call към non-contract succeeds</strong>
+                <p>Solidity low-level call към address без код връща (true, 0x) БЕЗ revert!</p>
+                <div class="code-block">
+<code>// Router прави:
+(bool success, bytes memory data) = pool.call(abi.encodeWithSelector(IFPMM.mint.selector, to));
+
+// Ако pool няма код:
+// success = true (няма revert!)
+// data = 0x (празни bytes)
+
+// Router интерпретира това като успех!</code>
+                </div>
+            </div>
+
+            <div class="step">
+                <span class="step-number">6</span>
+                <strong>Transaction завършва "успешно"</strong>
+                <p>User вижда ✅ Success, но tokens са загубени завинаги.</p>
+            </div>
+
+            <h3>🔬 Защо ИМЕННО този attack е възможен?</h3>
+
+            <div class="attack-box">
+                <h4>Комбинация от 3 фактора:</h4>
+                <ul>
+                    <li>
+                        <strong>Factor 1: getOrPrecomputeProxyAddress връща address дори pool да не съществува</strong>
+                        <p>Функцията е проектирана да върне "където БИ БИЛ pool-ът", не "където Е pool-ът"</p>
+                    </li>
+                    <li>
+                        <strong>Factor 2: Router НЕ валидира isPool() преди да изпрати tokens</strong>
+                        <p>Единствено getAmountsOut() прави validation. Останалите 6 функции - НЕ.</p>
+                    </li>
+                    <li>
+                        <strong>Factor 3: ERC20 + low-level calls не revert-ват на non-contract addresses</strong>
+                        <p>ERC20.transfer не проверява recipient type. Low-level call към non-contract връща success.</p>
+                    </li>
+                </ul>
+            </div>
+
+            <h3>💰 Real-World Impact Scenarios:</h3>
+
+            <table class="impact-table">
+                <tr>
+                    <th>Scenario</th>
+                    <th>Pool Status</th>
+                    <th>User Action</th>
+                    <th>Result</th>
+                </tr>
+                <tr>
+                    <td>New token pair launch</td>
+                    <td>Factory готов, pool НЕ deployed</td>
+                    <td>Early user добавя liquidity</td>
+                    <td><span class="vulnerable">FUND LOSS</span></td>
+                </tr>
+                <tr>
+                    <td>UI cache bug</td>
+                    <td>Pool removed/paused</td>
+                    <td>UI shows stale "available" status</td>
+                    <td><span class="vulnerable">FUND LOSS</span></td>
+                </tr>
+                <tr>
+                    <td>Manual interaction</td>
+                    <td>User calls Router directly</td>
+                    <td>Typo в token address → non-existent pool</td>
+                    <td><span class="vulnerable">FUND LOSS</span></td>
+                </tr>
+                <tr>
+                    <td>Bot/aggregator bug</td>
+                    <td>Automated system outdated pool list</td>
+                    <td>Bot adds liquidity to removed pool</td>
+                    <td><span class="vulnerable">FUND LOSS</span></td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>🎯 Attack Vector #2: Governance Attack (Registry Corruption)</h2>
+
+            <div class="attack-box">
+                <h4>📋 Attack Profile</h4>
+                <table class="impact-table">
+                    <tr>
+                        <th>Parameter</th>
+                        <th>Value</th>
+                    </tr>
+                    <tr>
+                        <td><strong>Attack Type</strong></td>
+                        <td>ACTIVE (изисква compromised governance)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Prerequisite</strong></td>
+                        <td>Malicious governance OR factory storage bug</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Severity</strong></td>
+                        <td><span class="vulnerable">CRITICAL</span></td>
+                    </tr>
+                    <tr>
+                        <td><strong>Likelihood</strong></td>
+                        <td><span style="color: #4caf50;">VERY LOW</span> (изисква governance compromise)</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Funds at Risk</strong></td>
+                        <td>ALL Router transactions system-wide</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Impact Scope</strong></td>
+                        <td>Persistent until registry fixed</td>
+                    </tr>
+                    <tr>
+                        <td><strong>Detection</strong></td>
+                        <td>Multiple users report fund loss</td>
+                    </tr>
+                </table>
+            </div>
+
+            <h3>🔍 Attack Flow</h3>
+
+            <div class="mermaid">
+sequenceDiagram
+    participant Attacker as Malicious Governance
+    participant Factory as FPMMFactory Storage
+    participant Router
+    participant LegitPool as Legitimate Pool<br/>0x5678 (exists!)
+    participant Ghost as Ghost Address<br/>0xABCD (no pool!)
+    participant Users
+
+    Note over Attacker,Users: PHASE 1: GOVERNANCE ATTACK
+
+    Attacker->>Factory: Corrupt storage via malicious proposal
+    activate Factory
+
+    Note over Factory: Normal state BEFORE attack:<br/>deployedFPMMs[USDC][EUR] = 0x5678<br/>isPool[0x5678] = true
+
+    Factory->>Factory: deployedFPMMs[USDC][EUR] = address(0)
+    Factory->>Factory: isPool[0x5678] = false
+
+    Note over Factory: Corrupted state AFTER attack:<br/>deployedFPMMs[USDC][EUR] = 0x0<br/>isPool[0x5678] = false<br/><br/>🔴 Legitimate pool DELETED from registry!
+
+    deactivate Factory
+
+    Note over Attacker,Users: PHASE 2: USER FUNDS MISDIRECTED
+
+    Users->>Router: addLiquidity(USDC, EUR, 5000, 5000)
+    activate Router
+
+    Router->>Factory: getOrPrecomputeProxyAddress(USDC, EUR)
+    activate Factory
+
+    Factory->>Factory: pool = deployedFPMMs[USDC][EUR]
+    Note over Factory: Returns address(0) - deleted!
+
+    Factory->>Factory: Recompute address via CREATE3
+    Note over Factory: Може да върне РАЗЛИЧЕН адрес<br/>ако salt formula се е променила!
+
+    Factory-->>Router: 0xABCD (newly computed, wrong address!)
+    deactivate Factory
+
+    Note over Router: Router не знае за legitimate pool at 0x5678
+    Note over Router: Router си мисли pool е at 0xABCD
+
+    Router->>Ghost: transfer(USDC, 5000)
+    Router->>Ghost: transfer(EUR, 5000)
+
+    Note over Ghost: 🔴 User funds sent to WRONG address!
+    Note over LegitPool: Legitimate pool at 0x5678 still exists<br/>but Router ignores it
+
+    Router-->>Users: ✅ Transaction success
+    deactivate Router
+
+    Note over Users: 💸 5,000 USDC + 5,000 EUR LOST
+
+    Note over Attacker,Users: 🔴 IMPACT: System-wide fund loss<br/>until registry is restored
+            </div>
+
+            <h3>📝 Как е възможно това?</h3>
+
+            <div class="step">
+                <span class="step-number">1</span>
+                <strong>Factory storage е mutable</strong>
+                <p>Governance може да променя storage variables:</p>
+                <div class="code-block">
+<code>// FPMMFactory.sol storage
+mapping(address => mapping(address => address)) public deployedFPMMs;
+mapping(address => bool) public isPool;
+
+// Malicious governance може да извика:
+function corruptRegistry(address token0, address token1) external onlyGovernance {
+    deployedFPMMs[token0][token1] = address(0);  // Delete pool
+    isPool[legitimatePoolAddress] = false;        // Mark as non-pool
+}</code>
+                </div>
+            </div>
+
+            <div class="step">
+                <span class="step-number">2</span>
+                <strong>Router се доверява БЕЗУСЛОВНО на Factory</strong>
+                <p>Router НЕ проверява дали Factory data е валидна:</p>
+                <div class="code-block">
+<code>// Router.sol:56-62
+function poolFor(address tokenA, address tokenB, address _factory)
+    public view returns (address pool)
+{
+    address factory = _factory == address(0) ? defaultFactory : _factory;
+    if (!IFactoryRegistry(factoryRegistry).isPoolFactoryApproved(factory))
+        revert PoolFactoryDoesNotExist();
+
+    pool = IRPoolFactory(factory).getOrPrecomputeProxyAddress(tokenA, tokenB);
+    // ⚠️ NO VALIDATION if pool actually exists!
+}</code>
+                </div>
+            </div>
+
+            <div class="step">
+                <span class="step-number">3</span>
+                <strong>Legitimate pool продължава да съществува on-chain</strong>
+                <p>Дори да е изтрит от registry, pool contract е deployed и функционален.</p>
+                <p>Но Router го "забравя" и изчислява НОВ адрес.</p>
+            </div>
+
+            <div class="step">
+                <span class="step-number">4</span>
+                <strong>Users изпращат funds към грешен адрес</strong>
+                <p>Router redirect-ва всички transactions към newly computed address вместо към legitimate pool.</p>
+            </div>
+
+            <h3>🛡️ Защо е VERY LOW likelihood?</h3>
+
+            <ul>
+                <li><strong>Изисква governance compromise</strong> - multi-sig, timelock, community oversight</li>
+                <li><strong>Governance би било exposed</strong> - on-chain transaction видима за всички</li>
+                <li><strong>Community би реагирала</strong> - pause, emergency response</li>
+                <li><strong>Attacker няма direct profit</strong> - просто вреди на users, не печели</li>
+            </ul>
+
+            <p><strong>Но:</strong> Defense-in-depth е важен! Router НЕ трябва да разчита само на Factory честност.</p>
+        </div>
+
+        <div class="section">
+            <h2>🔍 Защо getAmountsOut е единствената SAFE функция?</h2>
+
+            <div class="comparison">
+                <div class="bad-box">
+                    <h4>❌ VULNERABLE: addLiquidity (и още 5 функции)</h4>
+                    <div class="code-block">
+<code>// Router.sol:183-198
+function addLiquidity(...) public returns (...) {
+    (amountA, amountB) = _addLiquidity(...);
+
+    address pool = poolFor(tokenA, tokenB, defaultFactory);
+
+    // ⚠️ ЛИПСВА VALIDATION!
+    // if (!factory.isPool(pool)) revert;
+
+    _safeTransferFrom(tokenA, _msgSender(), pool, amountA);
+    _safeTransferFrom(tokenB, _msgSender(), pool, amountB);
+    liquidity = IFPMM(pool).mint(to);
+}</code>
+                    </div>
+                    <p><strong>Problem:</strong> Изпраща tokens без да провери дали pool съществува</p>
+                </div>
+
+                <div class="good-box">
+                    <h4>✅ SAFE: getAmountsOut</h4>
+                    <div class="code-block">
+<code>// Router.sol:86-97
+function getAmountsOut(uint256 amountIn, Route[] memory routes)
+    public view returns (uint256[] memory amounts)
+{
+    amounts = new uint256[](routes.length + 1);
+    amounts[0] = amountIn;
+
+    for (uint256 i = 0; i < routes.length; i++) {
+        address factory = routes[i].factory == address(0) ? defaultFactory : routes[i].factory;
+        address pool = poolFor(routes[i].from, routes[i].to, factory);
+
+        // ✅ VALIDATION HERE!
+        if (!IRPoolFactory(factory).isPool(pool)) revert PoolDoesNotExist();
+
+        amounts[i + 1] = IRPool(pool).getAmountOut(amounts[i], routes[i].from);
+    }
+}</code>
+                    </div>
+                    <p><strong>Protection:</strong> Revert-ва ако pool не съществува</p>
+                </div>
+            </div>
+
+            <h3>📊 Vulnerable Functions Summary:</h3>
+
+            <table class="impact-table">
+                <tr>
+                    <th>Function</th>
+                    <th>Line</th>
+                    <th>Validation</th>
+                    <th>Fund Loss Risk</th>
+                </tr>
+                <tr>
+                    <td><code>addLiquidity</code></td>
+                    <td>Router.sol:194</td>
+                    <td><span class="vulnerable">❌ None</span></td>
+                    <td><span class="vulnerable">HIGH</span></td>
+                </tr>
+                <tr>
+                    <td><code>removeLiquidity</code></td>
+                    <td>Router.sol:212</td>
+                    <td><span class="vulnerable">❌ None</span></td>
+                    <td><span class="vulnerable">HIGH</span></td>
+                </tr>
+                <tr>
+                    <td><code>_swap</code></td>
+                    <td>Router.sol:225, 234</td>
+                    <td><span class="vulnerable">❌ None</span></td>
+                    <td><span class="vulnerable">HIGH</span></td>
+                </tr>
+                <tr>
+                    <td><code>swapExactTokensForTokens</code></td>
+                    <td>Router.sol:252</td>
+                    <td><span style="color: #ffc107;">⚠️ Partial</span></td>
+                    <td><span style="color: #ffc107;">MEDIUM</span></td>
+                </tr>
+                <tr>
+                    <td><code>zapIn</code></td>
+                    <td>Router.sol:276</td>
+                    <td><span class="vulnerable">❌ None</span></td>
+                    <td><span class="vulnerable">HIGH</span></td>
+                </tr>
+                <tr>
+                    <td><code>_zapSwap</code></td>
+                    <td>Router.sol:297</td>
+                    <td><span style="color: #ffc107;">⚠️ Reserve check</span></td>
+                    <td><span style="color: #ffc107;">MEDIUM</span></td>
+                </tr>
+                <tr>
+                    <td><code>getAmountsOut</code></td>
+                    <td>Router.sol:94</td>
+                    <td><span style="color: #4caf50;">✅ isPool check</span></td>
+                    <td><span style="color: #4caf50;">NONE</span></td>
+                </tr>
+            </table>
+        </div>
+
+        <div class="section">
+            <h2>🛡️ Fix е ТРИВИАЛЕН</h2>
+
+            <div class="attack-box" style="background: linear-gradient(135deg, rgba(76, 175, 80, 0.2) 0%, rgba(56, 142, 60, 0.2) 100%); border-color: #4caf50;">
+                <h4 style="color: #66bb6a;">✅ РЕШЕНИЕ: Add validation helper</h4>
+
+                <div class="code-block">
+<code>// Add ONE internal function in Router.sol:
+
+function _getValidatedPool(address tokenA, address tokenB, address factory)
+    internal view returns (address pool)
+{
+    pool = IRPoolFactory(factory).getOrPrecomputeProxyAddress(tokenA, tokenB);
+
+    // ✅ CRITICAL LINE: Validate pool exists
+    if (!IRPoolFactory(factory).isPool(pool)) revert PoolDoesNotExist();
+
+    return pool;
+}
+
+// Update ALL 6 vulnerable functions:
+
+function addLiquidity(...) public returns (...) {
+    (amountA, amountB) = _addLiquidity(...);
+
+    // OLD: address pool = poolFor(tokenA, tokenB, defaultFactory);
+    // NEW: ✅ Use validated pool
+    address pool = _getValidatedPool(tokenA, tokenB, defaultFactory);
+
+    _safeTransferFrom(tokenA, _msgSender(), pool, amountA);
+    _safeTransferFrom(tokenB, _msgSender(), pool, amountB);
+    liquidity = IFPMM(pool).mint(to);
+}
+
+function removeLiquidity(...) public returns (...) {
+    // OLD: address pool = poolFor(tokenA, tokenB, defaultFactory);
+    // NEW: ✅ Use validated pool
+    address pool = _getValidatedPool(tokenA, tokenB, defaultFactory);
+
+    IERC20(pool).safeTransferFrom(_msgSender(), pool, liquidity);
+    (uint256 amount0, uint256 amount1) = IFPMM(pool).burn(to);
+    // ...
+}
+
+// Same for: _swap, swapExactTokensForTokens, zapIn, _zapSwap</code>
+                </div>
+
+                <p style="margin-top: 20px; font-size: 1.1em;"><strong>Effort:</strong> 30 minutes</p>
+                <p><strong>Impact:</strong> Eliminates BOTH attack vectors completely</p>
+            </div>
+        </div>
+
+        <div class="critical-warning" style="margin-top: 40px;">
+            <h2 style="text-align: center; font-size: 2.2em; margin-bottom: 25px;">🎯 ФИНАЛЕН ОТГОВОР</h2>
+
+            <div style="font-size: 1.3em; line-height: 2;">
+                <p><strong>Q: Има ли реален address hijack / fake pool риск?</strong></p>
+
+                <p style="margin: 20px 0; padding: 20px; background: rgba(76, 175, 80, 0.2); border-radius: 10px; border: 2px solid #4caf50;">
+                    <strong style="color: #66bb6a;">CREATE3 address hijack:</strong> ❌ <strong>НЕВЪЗМОЖЕН</strong><br>
+                    Guarded salt го блокира напълно. Няма начин attacker да deploy-не на predicted address.
+                </p>
+
+                <p style="margin: 20px 0; padding: 20px; background: rgba(244, 67, 54, 0.2); border-radius: 10px; border: 2px solid #f44336;">
+                    <strong style="color: #ff6b6b;">Router fund loss:</strong> ✅ <strong>ВЪЗМОЖЕН И РЕАЛЕН</strong><br>
+                    User може да изпрати funds към non-existent pool. Transaction ще succeed, но tokens ще са загубени завинаги.
+                </p>
+
+                <p><strong>Q: Защитите достатъчни ли са?</strong></p>
+
+                <p style="margin: 20px 0;">
+                    <strong style="color: #ff4444;">НЕ.</strong> CREATE3 deployment е secure, но Router НЕ валидира pool existence преди да изпрати funds.
+                </p>
+
+                <p><strong>Q: Най-силен attack scenario?</strong></p>
+
+                <p style="margin: 20px 0;">
+                    <strong>Attack Vector #1 (User Error)</strong> е най-вероятен. UI bug, stale cache, или manual mistake може да доведе до permanent fund loss.
+                </p>
+            </div>
+
+            <div style="margin-top: 40px; padding: 25px; background: rgba(255, 193, 7, 0.2); border: 3px solid #ffc107; border-radius: 12px;">
+                <h3 style="text-align: center; font-size: 1.8em; color: #ffc107; margin-bottom: 15px;">
+                    ⚠️ ACTION REQUIRED
+                </h3>
+                <p style="text-align: center; font-size: 1.2em;">
+                    <strong>Add <code>isPool()</code> validation to Router before mainnet.</strong><br>
+                    Fix effort: 30 minutes. Impact: Prevents all fund loss scenarios.
+                </p>
+            </div>
+        </div>
+
+        <div style="text-align: center; padding: 40px; margin-top: 30px;">
+            <p style="color: #888; font-size: 0.9em;">
+                Analysis Date: November 30, 2025<br>
+                See <code>CREATE3_SECURITY_ANALYSIS.md</code> for full technical details
+            </p>
+        </div>
+    </div>
+
+    <script>
+        mermaid.initialize({
+            startOnLoad: true,
+            theme: 'default',
+            themeVariables: {
+                primaryColor: '#ff6b6b',
+                primaryTextColor: '#1a1a2e',
+                primaryBorderColor: '#d32f2f',
+                lineColor: '#ff4444',
+                secondaryColor: '#ff8888',
+                tertiaryColor: '#ffaaaa',
+                background: '#ffffff',
+                mainBkg: '#ffffff',
+                secondBkg: '#fff5f5',
+                tertiaryBkg: '#ffe0e0'
+            },
+            sequence: {
+                diagramMarginX: 50,
+                diagramMarginY: 10,
+                actorMargin: 50,
+                width: 150,
+                height: 65,
+                boxMargin: 10,
+                noteMargin: 10,
+                messageMargin: 35
+            }
+        });
+    </script>
+</body>
+</html>

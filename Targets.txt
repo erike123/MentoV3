@@ -1,0 +1,8 @@
+  ⏵⏵ accept edits on (alt+m to cycle)
+  | Finding                       | Status       | Severity                 |
+  |-------------------------------|--------------|--------------------------|
+  | Read-only reentrancy window   | ✅ CONFIRMED  | MEDIUM (not exploitable) |
+  | Stale reserve reads           | ✅ POSSIBLE   | No impact found          |
+  | Address collision attack      | ❌ IMPOSSIBLE | Not a vulnerability      |
+  | Finding #1: Direction Flip    | ✅ CRITICAL   | Ready to submit          |
+  | Finding #2: Router Validation | ✅ MEDIUM     | Ready to submit          |
